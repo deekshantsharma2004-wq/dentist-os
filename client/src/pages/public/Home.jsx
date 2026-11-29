@@ -31,7 +31,7 @@ export default function Home() {
   const [reviews, setReviews] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [openFaq, setOpenFaq] = useState(0);
+  const [openFaq, setOpenFaq] = useState(-1); // all FAQs closed by default — keeps the section compact
 
   useEffect(() => {
     let isMounted = true;
@@ -70,7 +70,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10 space-y-14 md:space-y-20">
+    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10 space-y-10 md:space-y-14">
       {/* Hero — real licensed stock photo, clearly a demo clinic */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-6 py-10 md:py-16">
         <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
@@ -288,14 +288,14 @@ export default function Home() {
         </section>
       )}
 
-      {/* FAQ */}
-      <section className="space-y-6">
+      {/* FAQ — max 4 shown, all closed by default */}
+      <section className="space-y-4">
         <Reveal className="text-center space-y-2">
           <h2 className="text-2xl md:text-3xl font-bold">Common Questions</h2>
           <p className="text-sm text-muted-foreground">Everything patients ask us before booking.</p>
         </Reveal>
         <div className="mx-auto max-w-3xl space-y-3">
-          {FAQS.map((f, i) => (
+          {FAQS.slice(0, 4).map((f, i) => (
             <Reveal key={f.q} delay={i * 50}>
               <div className="rounded-2xl border border-border/60 bg-card">
                 <button

@@ -108,7 +108,7 @@ export default function PublicLayout() {
       </main>
 
       <footer className="border-t bg-card safe-bottom">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-3">
+        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 md:grid-cols-3">
           <div>
             <p className="flex items-center gap-2 font-semibold">
               <HeartPulse className="h-5 w-5 text-primary" /> SmileCraft Dental Clinic
@@ -116,40 +116,40 @@ export default function PublicLayout() {
             <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> 12 MG Road, Bengaluru, Karnataka 560001
             </p>
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
               <Phone className="h-4 w-4" /> +91 98765 43210
             </p>
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
               <Mail className="h-4 w-4" /> contact@smilecraftdental.com
             </p>
-            <p className="mt-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" /> 09:00 - 18:00, Mon – Sat
             </p>
           </div>
           <div>
             <p className="font-semibold">Quick Links</p>
-            <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/services">Services</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/team">Our Team</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/book">Book Appointment</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/reviews">Reviews</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/portal">Patient Portal</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/contact">Contact</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/admin-login">Staff Login</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/privacy">Privacy Notice</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/terms">Terms of Use</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/grievance">Privacy &amp; Grievance</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/data-rights">Data Rights</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/cookies">Cookies</Link></li>
+            <ul className="mt-2 text-sm text-muted-foreground">
+              <li><Link className="inline-block py-1 hover:text-primary" to="/book">Book Appointment</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/services">Services</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/team">Our Team</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/reviews">Reviews</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/contact">Contact</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/portal">Patient Portal</Link></li>
             </ul>
           </div>
           <div>
-            <p className="font-semibold">Follow Us</p>
-            <p className="mt-3 text-sm text-muted-foreground">@smilecraftdental</p>
-            <p className="mt-6 text-xs text-muted-foreground">
+            <p className="font-semibold">Legal</p>
+            <ul className="mt-2 text-sm text-muted-foreground">
+              <li><Link className="inline-block py-1 hover:text-primary" to="/privacy">Privacy Notice</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/terms">Terms of Use</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/grievance">Privacy &amp; Grievance</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/data-rights">Data Rights</Link></li>
+              <li><Link className="inline-block py-1 hover:text-primary" to="/cookies">Cookies</Link></li>
+            </ul>
+            <p className="mt-4 text-xs text-muted-foreground">
               © 2026 SmileCraft Dental Clinic. All rights reserved.
             </p>
-            <p className="mt-2 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
           </div>
         </div>
       </footer>

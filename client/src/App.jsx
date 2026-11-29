@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import PublicLayout from './components/PublicLayout.jsx';
 import AdminLayout from './components/AdminLayout.jsx';
 import AdminLogin from './pages/admin/AdminLogin.jsx';
@@ -45,6 +46,15 @@ import Prescriptions from './pages/admin/Prescriptions.jsx';
 import ClinicalNotes from './pages/admin/ClinicalNotes.jsx';
 import Consents from './pages/admin/Consents.jsx';
 
+// Reset scroll to top on every route change (HashRouter keeps scroll position otherwise)
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 function RequireStaff({ children }) {
   const s = getSession();
   if (!s || !s.staff) return <Navigate to="/admin-login" replace />;
@@ -53,7 +63,9 @@ function RequireStaff({ children }) {
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <ScrollToTop />
+      <Routes>
       <Route path="/admin-login" element={<AdminLogin />} />
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
@@ -103,6 +115,7 @@ export default function App() {
         <Route path="clinical-notes" element={<ClinicalNotes />} />
         <Route path="consents" element={<Consents />} />
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }

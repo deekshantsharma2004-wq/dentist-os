@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate, formatINR, todayISO, next7Days } from '../../lib/utils';
 import { Button, Card, Avatar, Input, Textarea, Badge } from '../../components/ui';
@@ -8,13 +8,11 @@ import { getServiceIcon } from '../../lib/serviceIcons';
 
 const BOOKING_CONSENT_VERSION = '2026-09-06';
 
+// 3-step wizard (merged from 6 for conversion): Treatment → Date & Time → Details & Confirm
 const STEPS = [
-  { id: 1, name: 'Service' },
-  { id: 2, name: 'Dentist' },
-  { id: 3, name: 'Date' },
-  { id: 4, name: 'Time' },
-  { id: 5, name: 'Details' },
-  { id: 6, name: 'Confirm' }
+  { id: 1, name: 'Treatment' },
+  { id: 2, name: 'Date & Time' },
+  { id: 3, name: 'Details & Confirm' }
 ];
 
 export default function Book() {
@@ -28,7 +26,7 @@ export default function Book() {
 
   const [selectedServices, setSelectedServices] = useState([]); // [{ name, price, desc }] — multi-select
   const [selectedDentist, setSelectedDentist] = useState(null); // { id, name } or null (No Preference)
-  const [dentistChoiceMade, setDentistChoiceMade] = useState(false);
+  const [dentistChoiceMade, setDentistChoiceMade] = useState(true); // No Preference pre-selected (dentist is optional)
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTime, setSelectedTime] = useState('');
 
@@ -70,7 +68,12 @@ export default function Book() {
     return () => { isMounted = false; };
   }, [searchParams]);
 
-  // Load Time Slots when Date changes (Step 4)
+  // Keep the wizard in view when moving between steps
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
+  // Load Time Slots when Date changes (Step 2)
   useEffect(() => {
     if (!selectedDate) {
       setSlots([]);
@@ -103,38 +106,18 @@ export default function Book() {
         setStepError('Please select at least one service to continue.');
         return;
       }
+      // Dentist is optional — No Preference is pre-selected, no separate check needed
       setStep(2);
     } else if (step === 2) {
-      if (!dentistChoiceMade) {
-        setStepError('Please select a dentist or No Preference.');
-        return;
-      }
-      setStep(3);
-    } else if (step === 3) {
       if (!selectedDate) {
         setStepError('Please select a date to continue');
         return;
       }
-      setStep(4);
-    } else if (step === 4) {
       if (!selectedTime) {
         setStepError('Please select an available time slot.');
         return;
       }
-      setStep(5);
-    } else if (step === 5) {
-      if (!name.trim()) {
-        setStepError('Please enter your full name.');
-        return;
-      }
-      const digits = phone.replace(/\D/g, '');
-      if (digits.length !== 10) {
-        setStepError('Please enter a valid 10-digit phone number.');
-        return;
-      }
-      setStep(6);
-    } else if (step === 6 && !consentGiven) {
-      setStepError('Please accept the privacy notice before confirming your booking.');
+      setStep(3);
     }
   };
 
@@ -147,6 +130,19 @@ export default function Book() {
 
   const handleConfirmBooking = async () => {
     setStepError('');
+    if (!name.trim()) {
+      setStepError('Please enter your full name.');
+      return;
+    }
+    const digits = phone.replace(/\D/g, '');
+    if (digits.length !== 10) {
+      setStepError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+    if (!consentGiven) {
+      setStepError('Please accept the privacy notice before confirming your booking.');
+      return;
+    }
     try {
       setSubmitting(true);
       const res = await api.post('/bookings', {
@@ -174,7 +170,7 @@ export default function Book() {
     setStep(1);
     setSelectedServices([]);
     setSelectedDentist(null);
-    setDentistChoiceMade(false);
+    setDentistChoiceMade(true); // back to No Preference default
     setSelectedDate('');
     setSelectedTime('');
     setName('');
@@ -300,7 +296,7 @@ export default function Book() {
 
       {/* STEP CONTENTS */}
       <Card className="p-6">
-        {/* STEP 1: SERVICE */}
+        {/* STEP 1: SERVICE + DENTIST */}
         {step === 1 && (
           <div className="space-y-4">
             <h2 className="text-lg font-bold">Step 1: Select Services (you can pick more than one)</h2>
@@ -358,10 +354,10 @@ export default function Book() {
           </div>
         )}
 
-        {/* STEP 2: DENTIST */}
-        {step === 2 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-bold">Step 2: Choose a Dentist</h2>
+        {/* STEP 1 (continued): DENTIST — optional, No Preference pre-selected */}
+        {step === 1 && (
+          <div className="mt-8 space-y-4 border-t border-border/60 pt-6">
+            <h2 className="text-lg font-bold">Choose a Dentist <span className="text-sm font-medium text-muted-foreground">(optional)</span></h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {/* No Preference Option */}
               <div
@@ -413,10 +409,10 @@ export default function Book() {
           </div>
         )}
 
-        {/* STEP 3: DATE */}
-        {step === 3 && (
+        {/* STEP 2: DATE + TIME */}
+        {step === 2 && (
           <div className="space-y-4 max-w-md mx-auto py-2">
-            <h2 className="text-lg font-bold text-center">Step 3: Select Date</h2>
+            <h2 className="text-lg font-bold text-center">Step 2: Pick a Date &amp; Time</h2>
             <div className="space-y-2">
               <label className="text-sm font-medium">Quick Pick</label>
               <div className="grid grid-cols-4 gap-2">
@@ -465,19 +461,23 @@ export default function Book() {
           </div>
         )}
 
-        {/* STEP 4: TIME */}
-        {step === 4 && (
-          <div className="space-y-4">
+        {/* STEP 2 (continued): TIME SLOTS — load automatically when a date is picked above */}
+        {step === 2 && (
+          <div className="mt-8 space-y-4 border-t border-border/60 pt-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold">Step 4: Select Time Slot</h2>
-              <span className="text-xs text-muted-foreground">{formatDate(selectedDate)}</span>
+              <h2 className="text-lg font-bold">Available Time Slots</h2>
+              {selectedDate && <span className="text-xs text-muted-foreground">{formatDate(selectedDate)}</span>}
             </div>
 
-            {loadingSlots ? (
+            {!selectedDate ? (
+              <div className="text-center py-8 text-sm text-muted-foreground">
+                Pick a date above to see available time slots.
+              </div>
+            ) : loadingSlots ? (
               <div className="text-center py-8 text-sm text-muted-foreground">Loading slots...</div>
             ) : slots.length === 0 ? (
               <div className="text-center py-8 text-sm text-muted-foreground">
-                No slots available for this date. Please go back and choose another date.
+                No slots available for this date. Please choose another date above.
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -509,10 +509,10 @@ export default function Book() {
           </div>
         )}
 
-        {/* STEP 5: DETAILS */}
-        {step === 5 && (
+        {/* STEP 3: DETAILS + CONFIRM */}
+        {step === 3 && (
           <div className="space-y-4 max-w-md mx-auto">
-            <h2 className="text-lg font-bold text-center">Step 5: Patient Details</h2>
+            <h2 className="text-lg font-bold text-center">Step 3: Your Details</h2>
 
             <div className="space-y-1">
               <label className="text-sm font-medium">Full Name *</label>
@@ -564,10 +564,10 @@ export default function Book() {
           </div>
         )}
 
-        {/* STEP 6: CONFIRM */}
-        {step === 6 && (
-          <div className="space-y-6 max-w-lg mx-auto">
-            <h2 className="text-lg font-bold text-center">Step 6: Review & Confirm</h2>
+        {/* STEP 3 (continued): REVIEW + CONSENT */}
+        {step === 3 && (
+          <div className="mt-8 space-y-6 max-w-lg mx-auto border-t border-border/60 pt-6">
+            <h2 className="text-lg font-bold text-center">Review &amp; Confirm</h2>
 
             <div className="rounded-lg border bg-muted/20 p-5 space-y-3 text-sm">
               <div className="py-1 border-b border-border/60">
@@ -628,7 +628,7 @@ export default function Book() {
               <span>
                 I agree to SmileCraft Dental Clinic collecting and using my details
                 to schedule this appointment and send service-related updates. I
-                have read the <span className="font-medium underline">privacy notice</span>.
+                have read the <Link to="/privacy" className="font-medium underline">privacy notice</Link>.
               </span>
             </label>
             <label className="flex items-start gap-3 rounded-lg border p-4 text-left text-sm cursor-pointer">
@@ -656,7 +656,7 @@ export default function Book() {
             <div />
           )}
 
-          {step < 6 ? (
+          {step < 3 ? (
             <Button onClick={handleNext}>
               Next <ChevronRight className="h-4 w-4" />
             </Button>
