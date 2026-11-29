@@ -8,12 +8,17 @@ import {
   CardTitle,
   Input,
   Textarea,
-  PageHeader
+  PageHeader,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { CheckCircle2, Globe, Sparkles, Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 
 export default function WebsiteMgr() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [publishing, setPublishing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
@@ -36,7 +41,7 @@ export default function WebsiteMgr() {
   useEffect(() => {
     async function loadSettings() {
       try {
-        setLoading(true);
+        setLoading(true); setLoadError('');
         const data = await api.get('/settings/mine');
         if (data) {
           setSettings({
@@ -58,6 +63,7 @@ export default function WebsiteMgr() {
         }
       } catch (err) {
         console.error('Error loading settings for website manager:', err);
+      setLoadError('Website settings load nahi hue.');
       } finally {
         setLoading(false);
       }
@@ -70,7 +76,7 @@ export default function WebsiteMgr() {
     try {
       setPublishing(true);
       await api.put('/settings', settings);
-      setShowSuccess(true);
+      setShowSuccess(true); showToast('Website settings published');
       setTimeout(() => setShowSuccess(false), 3000);
     } catch (err) {
       console.error('Error publishing website settings:', err);
@@ -124,6 +130,7 @@ export default function WebsiteMgr() {
         actions={
           <Button type="submit" disabled={publishing}>
             <Globe className="h-4 w-4 mr-2" />
+      {loadError && <ErrorState message={loadError} onRetry={() => window.location.reload()} retryLabel="Dobara load karo" />}
             {publishing ? 'Publishing...' : 'Publish Changes'}
           </Button>
         }
@@ -309,6 +316,7 @@ export default function WebsiteMgr() {
           {publishing ? 'Publishing...' : 'Publish Changes'}
         </Button>
       </div>
+          {toastEl}
     </form>
   );
 }

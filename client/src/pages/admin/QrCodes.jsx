@@ -10,7 +10,10 @@ import {
   Input,
   Modal,
   PageHeader,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { Plus, Download, Trash2 } from 'lucide-react';
 
@@ -71,6 +74,9 @@ function QrCard({ qr, onDelete }) {
 export default function QrCodes() {
   const [qrCodes, setQrCodes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [openModal, setOpenModal] = useState(false);
 
   // Form state
@@ -87,6 +93,7 @@ export default function QrCodes() {
       setQrCodes(data || []);
     } catch (err) {
       console.error('Error fetching QR codes:', err);
+      setLoadError('QR codes load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -112,13 +119,18 @@ export default function QrCodes() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this QR code?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/qrCodes/${id}`);
+      await api.del(`/qrCodes/${confirmDel.id}`);
+      showToast('QR code deleted');
+      setConfirmDel(null);
       fetchQrCodes();
     } catch (err) {
-      console.error('Error deleting QR code:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -130,6 +142,7 @@ export default function QrCodes() {
         actions={
           <Button onClick={() => setOpenModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchQrCodes} retryLabel="Dobara load karo" />}
             New QR
           </Button>
         }
@@ -189,6 +202,10 @@ export default function QrCodes() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete QR code?"
+        message="Ye QR code hat jayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

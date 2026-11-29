@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import AllergyBanner from '../../components/AllergyBanner.jsx';
 import { Plus, Pencil, Trash2, Eye } from 'lucide-react';
@@ -31,6 +34,8 @@ export default function Consents() {
   const [patients, setPatients] = useState([]);
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [viewRow, setViewRow] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -44,7 +49,7 @@ export default function Consents() {
     try {
       const [c, e, p, tp] = await Promise.all([api.get('/consents'), api.get('/estimates'), api.get('/patients'), api.get('/treatmentPlans')]);
       setConsents(c || []); setEstimates(e || []); setPatients(p || []); setPlans(tp || []);
-    } catch (err) { console.error(err); } finally { setLoading(false); }
+    } catch (err) { setLoadError('Consents load nahi hue.'); console.error(err); } finally { setLoading(false); }
   };
   useEffect(() => { fetchData(); }, []);
   const patientOf = (id) => patients.find((x) => String(x.id) === String(id));
@@ -94,6 +99,7 @@ export default function Consents() {
     <div className="space-y-6">
       <PageHeader title="Consent & Estimates" subtitle="Procedure consent (EN/HI) + treatment estimate approval. Fees are factual only — no discounts, no guarantees."
         actions={<Button onClick={openAdd}><Plus className="h-4 w-4" /> {tab === 'consents' ? 'New Consent' : 'New Estimate'}</Button>} />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       {actionError && (
         <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
       )}
@@ -190,6 +196,7 @@ export default function Consents() {
           <p className="text-xs text-muted-foreground">Template {viewRow.templateVersion} — draft wording, lawyer approval required before live use.</p>
         </div>}
       </Modal>
+      {toastEl}
     </div>
   );
 }

@@ -11,7 +11,10 @@ import {
   PageHeader,
   Avatar,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatINR } from '../../lib/utils';
 import { Plus, Trash2 } from 'lucide-react';
@@ -20,6 +23,8 @@ export default function TreatmentPlans() {
   const [plans, setPlans] = useState([]);
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
 
   // Form state
@@ -41,6 +46,7 @@ export default function TreatmentPlans() {
       setPatients(patientsData || []);
     } catch (err) {
       console.error('Failed to load treatment plans:', err);
+      setLoadError('Treatment plans load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -119,6 +125,7 @@ export default function TreatmentPlans() {
         actions={
           <Button onClick={openNewModal}>
             <Plus className="h-4 w-4" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
             New Plan
           </Button>
         }
@@ -282,6 +289,7 @@ export default function TreatmentPlans() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

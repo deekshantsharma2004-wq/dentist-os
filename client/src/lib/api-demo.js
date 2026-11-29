@@ -127,6 +127,21 @@ function sanitizeBody(body, opts = {}) {
 // Mirrors server/api.js: only a dentist approves prescriptions; only a clinic
 // admin (or agency owner) publishes/unpublishes reviews; a recall can never be
 // marked "Sent" by hand.
+
+// Money guard (audit M2): negative/zero amounts never saved on money tables.
+function moneyGuardError(table, body) {
+  const moneyFields = { invoices: ['amount'], expenses: ['amount'], appointments: ['fee'], estimates: ['total', 'amount'], treatmentPlans: ['cost', 'totalCost'] };
+  const fields = moneyFields[table];
+  if (!fields) return null;
+  for (const f of fields) {
+    if (body[f] !== undefined && body[f] !== null && body[f] !== '') {
+      const n = Number(body[f]);
+      if (!Number.isFinite(n) || n < 0) return { status: 400, error: `${f} cannot be negative.` };
+      if ((table === 'invoices' || table === 'expenses') && f === 'amount' && n === 0) return { status: 400, error: 'Amount must be more than zero.' };
+    }
+  }
+  return null;
+}
 function statusGuardError(table, existing, body, role) {
   const next = body.status !== undefined ? String(body.status) : undefined;
   const cur = existing ? String(existing.status || '') : '';
@@ -217,7 +232,7 @@ const TABLES = [
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old localStorage db
-const SUPER_TABLES = new Set(['tenants', 'staff']);
+const SUPER_TABLES = new Set(['tenants']); // staff: admin manages own clinic (gate below)
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']); // readable without a session
 
 // ---- Role matrix (audit S3, 2026-11-30) — mirrors server/api.js ----
@@ -1020,6 +1035,7 @@ function routeGet(path) {
       throw err(401, 'Please sign in.');
     }
     if (SUPER_TABLES.has(table)) requireSuper();
+    if (table === 'staff') requireRole(['admin', 'super']);
     roleGate(table, 'read', s.staff.role);
     if (table === 'staff') return clone(sc(db.staff).map(stripSecrets));
     if (table === 'tenants') return clone(db.tenants);
@@ -1031,6 +1047,7 @@ function routeGet(path) {
   if (parts.length === 2 && TABLES.includes(parts[0])) {
     const st = staff();
     if (SUPER_TABLES.has(parts[0])) requireSuper();
+    if (parts[0] === 'staff') requireRole(['admin', 'super']);
     roleGate(parts[0], 'read', st.staff.role);
     const list = sc(db[parts[0]]);
     const item = list.find((x) => String(x.id) === parts[1]);
@@ -1531,13 +1548,14 @@ function routePost(path, body) {
   if (parts.length === 1 && TABLES.includes(parts[0])) {
     const st = staff();
     if (SUPER_TABLES.has(parts[0])) requireSuper();
+    if (parts[0] === 'staff') requireRole(['admin', 'super']);
     if (TENANT_TABLES.has(parts[0]) && tid() === null) {
       throw err(400, 'Pick a clinic first.');
     }
     roleGate(parts[0], 'write', st.staff.role);
     const allowTenantId = st.staff.role === 'super';
     const clean = sanitizeBody(body, { allowTenantId });
-    const sgErr = statusGuardError(parts[0], null, clean, st.staff.role);
+    const sgErr = statusGuardError(parts[0], null, clean, st.staff.role) || moneyGuardError(parts[0], clean);
     if (sgErr) throw sgErr;
     if (parts[0] === 'socialPosts') normalizeSocialStatus(clean);
     if (parts[0] === 'automations') {
@@ -1673,7 +1691,7 @@ function routePut(path, body) {
     const st = staff();
     roleGate(parts[0], 'write', st.staff.role);
     const patch = sanitizeBody(body, { allowTenantId: st.staff.role === 'super' });
-    const sgErr = statusGuardError(parts[0], arr[i], patch, st.staff.role);
+    const sgErr = statusGuardError(parts[0], arr[i], patch, st.staff.role) || moneyGuardError(parts[0], patch);
     if (sgErr) throw sgErr;
     if (parts[0] === 'socialPosts') normalizeSocialStatus(patch);
     if (parts[0] === 'invoices' && patch.amount !== undefined) {

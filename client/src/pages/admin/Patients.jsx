@@ -12,7 +12,10 @@ import {
   Avatar,
   EmptyState,
   LoadingSkeleton,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
@@ -22,6 +25,9 @@ import { downloadCsv } from '../../lib/csv';
 export default function Patients() {
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -46,6 +52,7 @@ export default function Patients() {
       setPatients(data || []);
     } catch (err) {
       console.error('Failed to load patients:', err);
+      setLoadError('Patients load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -105,26 +112,28 @@ export default function Patients() {
       if (editingPatient) {
         await api.put(`/patients/${editingPatient.id}`, payload);
       } else {
-        await api.post('/patients', {
-          ...payload,
-          lastVisit: todayISO()
-        });
+        await api.post('/patients', payload); // no fake lastVisit — visit sirf asal appointment se
       }
 
-      setModalOpen(false);
+      setModalOpen(false); showToast(editingPatient ? 'Patient updated' : 'Patient added');
       fetchPatients();
     } catch (err) {
       console.error('Failed to save patient:', err);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this patient?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/patients/${id}`);
+      await api.del(`/patients/${confirmDel.id}`);
+      showToast('Patient deleted');
+      setConfirmDel(null);
       fetchPatients();
     } catch (err) {
-      console.error('Failed to delete patient:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -146,6 +155,7 @@ export default function Patients() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchPatients} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Patients"
         subtitle={`${patients.length} total`}
@@ -247,7 +257,7 @@ export default function Patients() {
                           variant="ghost"
                           size="sm"
                           className="text-destructive hover:text-destructive"
-                          onClick={() => handleDelete(p.id)}
+                          onClick={() => handleDelete(p)}
                           title="Delete patient"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -357,6 +367,10 @@ export default function Patients() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete patient?"
+        message="Patient record soft-delete hoga — audit me rahega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

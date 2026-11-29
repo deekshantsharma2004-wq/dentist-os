@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { getSession } from '../../lib/auth';
 import AllergyBanner, { allergyConflict } from '../../components/AllergyBanner.jsx';
@@ -11,6 +14,8 @@ export default function Prescriptions() {
   const [patients, setPatients] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [printRow, setPrintRow] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -26,7 +31,7 @@ export default function Prescriptions() {
     try {
       const [r, p, d] = await Promise.all([api.get('/prescriptions'), api.get('/patients'), api.get('/dentists')]);
       setRows(r || []); setPatients(p || []); setDentists(d || []);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
+    } catch (e) { setLoadError('Prescriptions load nahi hue.'); console.error(e); } finally { setLoading(false); }
   };
   useEffect(() => { fetchData(); }, []);
   const patientOf = (id) => patients.find((x) => String(x.id) === String(id));
@@ -74,6 +79,7 @@ export default function Prescriptions() {
   return (
     <div className="space-y-6">
       <PageHeader title="Prescriptions (e-Rx)" subtitle="Draft first — only a dentist can approve. Approved Rx can be printed / saved as PDF." actions={<Button onClick={openAdd}><Plus className="h-4 w-4" /> New Prescription</Button>} />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       {actionError && (
         <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
       )}
@@ -133,6 +139,7 @@ export default function Prescriptions() {
           </div>
         )}
       </Modal>
+      {toastEl}
     </div>
   );
 }

@@ -11,7 +11,10 @@ import {
   StatCard,
   EmptyState,
   LoadingSkeleton,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { downloadCsv } from '../../lib/csv';
@@ -21,6 +24,8 @@ export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [filter, setFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -39,7 +44,7 @@ export default function Invoices() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      setLoading(true); setLoadError('');
       const [invData, patData] = await Promise.all([
         api.get('/invoices'),
         api.get('/patients')
@@ -48,6 +53,7 @@ export default function Invoices() {
       setPatients(patData || []);
     } catch (err) {
       console.error('Failed to load invoices:', err);
+      setLoadError('Invoices load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -88,7 +94,7 @@ export default function Invoices() {
         paymentPlan,
         ...(paymentPlan === 'EMI' ? { emiMonths: Number(emiMonths) } : {})
       });
-      setModalOpen(false);
+      setModalOpen(false); showToast('Invoice saved');
       fetchData();
     } catch (err) {
       setLinkErr(err.message || 'Invoice could not be created.');
@@ -97,7 +103,7 @@ export default function Invoices() {
 
   const handleMarkPaid = async (id) => {
     try {
-      await api.put(`/invoices/${id}`, { status: 'Paid' });
+      await api.put(`/invoices/${id}`, { status: 'Paid' }); showToast('Invoice marked paid');
       fetchData();
     } catch (err) {
       console.error('Failed to mark invoice as paid:', err);
@@ -150,6 +156,7 @@ export default function Invoices() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Invoices"
         subtitle={`${invoices.length} invoices generated`}
@@ -251,7 +258,16 @@ export default function Invoices() {
                       )}
                     </td>
                     <td className="p-4">
-                      <Badge variant={statusVariant(inv.status)}>{inv.status}</Badge>
+                      {inv.status === 'Paid' ? (
+                        <Badge variant={statusVariant(inv.status)}>{inv.status}</Badge>
+                      ) : (
+                        <Select value={inv.status} className="h-8 w-32 text-xs"
+                          onChange={async (e) => { try { await api.put(`/invoices/${inv.id}`, { status: e.target.value }); showToast(`Invoice ${e.target.value}`); fetchData(); } catch (err) { setLoadError(err.message || 'Status update nahi hua.'); } }}>
+                          <option value="Pending">Pending</option>
+                          <option value="Overdue">Overdue</option>
+                          <option value="Paid">Paid</option>
+                        </Select>
+                      )}
                       {inv.paymentPlan === 'EMI' && (
                         <button type="button" onClick={() => setScheduleFor(inv)} className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                           <CalendarClock className="h-3 w-3" /> EMI {inv.emiMonths}× — schedule dekhein
@@ -415,6 +431,7 @@ export default function Invoices() {
           </div>
         )}
       </Modal>
+      {toastEl}
     </div>
   );
 }

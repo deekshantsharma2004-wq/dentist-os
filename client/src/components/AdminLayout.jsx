@@ -62,7 +62,8 @@ const groups = [
       { to: '/admin/inventory', label: 'Inventory', roles: ['admin', 'dentist'] },
       { to: '/admin/integrations', label: 'Integrations', roles: ['admin', 'super'] },
       { to: '/admin/settings', label: 'Settings', roles: ['admin'] },
-      { to: '/admin/compliance', label: 'Legal & Compliance', roles: ['admin'] }
+      { to: '/admin/compliance', label: 'Legal & Compliance', roles: ['admin'] },
+      { to: '/admin/staff', label: 'Staff & Logins', roles: ['admin', 'super'] }
     ]
   },
   {

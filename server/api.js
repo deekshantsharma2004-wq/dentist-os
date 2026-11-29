@@ -77,7 +77,7 @@ const TABLES = [
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old db.json
-const SUPER_TABLES = new Set(['tenants', 'staff']);
+const SUPER_TABLES = new Set(['tenants']); // staff: admin manages own clinic (gate below)
 const COMPLIANCE_TABLES = new Set(['legalRequests', 'securityIncidents']);
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']);
 
@@ -500,6 +500,21 @@ function isSlotStillOpen(date, time, dentistId) {
 // admin (or the agency owner) publishes/unpublishes reviews. A recall can
 // never be marked "Sent" by hand — it becomes Sent only via the reminder-draft
 // approval flow or the reminder job after an actual send.
+
+// Money guard (audit M2): negative/zero amounts never saved on money tables.
+function moneyGuardError(table, body) {
+  const moneyFields = { invoices: ['amount'], expenses: ['amount'], appointments: ['fee'], estimates: ['total', 'amount'], treatmentPlans: ['cost', 'totalCost'] };
+  const fields = moneyFields[table];
+  if (!fields) return null;
+  for (const f of fields) {
+    if (body[f] !== undefined && body[f] !== null && body[f] !== '') {
+      const n = Number(body[f]);
+      if (!Number.isFinite(n) || n < 0) return { status: 400, error: `${f} cannot be negative.` };
+      if ((table === 'invoices' || table === 'expenses') && f === 'amount' && n === 0) return { status: 400, error: 'Amount must be more than zero.' };
+    }
+  }
+  return null;
+}
 function statusGuardError(table, existing, body, role) {
   const next = body.status !== undefined ? String(body.status) : undefined;
   const cur = existing ? String(existing.status || '') : '';
@@ -571,7 +586,7 @@ router.post('/auth/login', (req, res) => {
     return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
   }
   const user = db.staff.find(
-    (u) => String(u.email).toLowerCase() === String(email || '').trim().toLowerCase()
+    (u) => u.active !== false && String(u.email).toLowerCase() === String(email || '').trim().toLowerCase()
   );
   // `!password` blocks the old undefined-vs-undefined bypass on passwordless staff records.
   if (!user || !password || !verifyPassword(String(password), user.password)) {
@@ -622,6 +637,14 @@ router.get('/auth/me', (req, res) => {
   res.json({ staff: s.staff, tenant: safeTenant(s.tenant), viewTenantId: s.viewTenantId || null });
 });
 
+function staffManageGate(req, res, body) {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Choose a clinic first.' });
+  return { s, t };
+}
 // Super-admin tenant switching
 router.put('/auth/view-tenant', (req, res) => {
   const s = staff(req);
@@ -633,6 +656,47 @@ router.put('/auth/view-tenant', (req, res) => {
   }
   s.viewTenantId = t;
   res.json({ ok: true, viewTenantId: t });
+});
+
+
+// ---- Staff management (clinic admin: own clinic only; super: any clinic) ----
+router.get('/staff', (req, res) => {
+  const g = staffManageGate(req, res); if (!g.s) return;
+  res.json(JSON.parse(JSON.stringify(db.staff.filter((u) => String(u.tenantId) === String(g.t)).map(stripSecrets))));
+});
+router.post('/staff', (req, res) => {
+  const g = staffManageGate(req, res); if (!g.s) return;
+  const body = req.body || {};
+  if (!body.name || !body.email) return res.status(400).json({ error: 'Name and email are required.' });
+  if (!['admin', 'dentist', 'front'].includes(body.role)) return res.status(400).json({ error: 'Role must be admin, dentist or front desk.' });
+  if (db.staff.some((u) => String(u.email).toLowerCase() === String(body.email).toLowerCase())) return res.status(400).json({ error: 'A staff account with this email already exists.' });
+  const rec = { id: nextId(), tenantId: g.t, name: body.name, email: body.email, role: body.role, active: true, password: body.password || 'ChangeMe@123', mustChangePassword: true, createdAt: new Date().toISOString() };
+  db.staff.push(prepareStaffBody(rec)); save();
+  logAudit(g.s, 'create', 'staff', rec.id, `Staff added: ${rec.name} (${rec.role})`);
+  res.status(201).json(stripSecrets(rec));
+});
+router.put('/staff/:id', (req, res) => {
+  const g = staffManageGate(req, res); if (!g.s) return;
+  const u = db.staff.find((x) => String(x.id) === String(req.params.id) && String(x.tenantId) === String(g.t));
+  if (!u) return res.status(404).json({ error: 'Staff member not found.' });
+  const body = req.body || {};
+  if (String(u.id) === String(g.s.staff.id) && (body.active === false || (body.role && body.role !== u.role))) {
+    return res.status(400).json({ error: 'You cannot deactivate or change the role of your own account.' });
+  }
+  if (body.role !== undefined && !['admin', 'dentist', 'front'].includes(body.role)) return res.status(400).json({ error: 'Role must be admin, dentist or front desk.' });
+  if (body.role === 'admin' && u.role !== 'admin') {
+    const admins = db.staff.filter((x) => String(x.tenantId) === String(g.t) && x.role === 'admin' && x.active !== false);
+    if (admins.length === 0) return res.status(400).json({ error: 'Clinic must keep at least one active admin.' });
+  }
+  if (u.role === 'admin' && (body.active === false || (body.role && body.role !== 'admin'))) {
+    const others = db.staff.filter((x) => String(x.tenantId) === String(g.t) && x.role === 'admin' && x.active !== false && String(x.id) !== String(u.id));
+    if (others.length === 0) return res.status(400).json({ error: 'Clinic must keep at least one active admin.' });
+  }
+  ['name', 'email', 'role', 'active'].forEach((k) => { if (body[k] !== undefined) u[k] = body[k]; });
+  if (body.password) { u.password = body.password; u.mustChangePassword = true; }
+  const idx = db.staff.indexOf(u); db.staff[idx] = prepareStaffBody(u); save();
+  logAudit(g.s, 'update', 'staff', u.id, `Staff updated: ${u.name} (${u.role}${u.active === false ? ', deactivated' : ''})`);
+  res.json(stripSecrets(db.staff[idx]));
 });
 
 // ---- Integrations hub (per-clinic connector credentials) ----
@@ -1624,7 +1688,7 @@ TABLES.forEach((t) => {
     if (rgPost) return res.status(rgPost.status).json({ error: rgPost.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
-    const sgErr = statusGuardError(t, null, body, s.staff.role);
+    const sgErr = statusGuardError(t, null, body, s.staff.role) || moneyGuardError(t, body);
     if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
     if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations') {
@@ -1697,7 +1761,7 @@ TABLES.forEach((t) => {
     if (rgPut) return res.status(rgPut.status).json({ error: rgPut.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
-    const sgErr = statusGuardError(t, arr[i], body, s.staff.role);
+    const sgErr = statusGuardError(t, arr[i], body, s.staff.role) || moneyGuardError(t, body);
     if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
     if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations' && bot.isBannedRule({ ...arr[i], ...body })) {

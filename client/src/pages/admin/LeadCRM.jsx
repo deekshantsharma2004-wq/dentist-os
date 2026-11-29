@@ -10,14 +10,20 @@ import {
   Modal,
   PageHeader,
   Avatar,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { Plus } from 'lucide-react';
 
 export default function LeadCRM() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState(null);
 
   // Form state
   const [name, setName] = useState('');
@@ -31,11 +37,12 @@ export default function LeadCRM() {
 
   const fetchLeads = async () => {
     try {
-      setLoading(true);
+      setLoading(true); setLoadError('');
       const data = await api.get('/leads');
       setLeads(data || []);
     } catch (err) {
       console.error('Failed to load leads:', err);
+      setLoadError('Leads load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -60,7 +67,7 @@ export default function LeadCRM() {
     if (!name || !phone) return;
 
     try {
-      await api.post('/leads', {
+      if (editingLead) await api.put(`/leads/${editingLead.id}`, {
         name,
         phone,
         source,
@@ -68,6 +75,15 @@ export default function LeadCRM() {
         status,
         notes
       });
+      else await api.post('/leads', {
+        name,
+        phone,
+        source,
+        score: Number(score) || 0,
+        status,
+        notes
+      });
+      showToast(editingLead ? 'Lead updated' : 'Lead added');
       setModalOpen(false);
       fetchLeads();
     } catch (err) {
@@ -75,9 +91,16 @@ export default function LeadCRM() {
     }
   };
 
+  const openEditLead = (lead) => {
+    setEditingLead(lead);
+    setName(lead.name || ''); setPhone(lead.phone || ''); setSource(lead.source || 'Walk-in');
+    setStatus(lead.status || 'New'); setNotes(lead.notes || '');
+    setModalOpen(true);
+  };
+
   const handleStatusChange = async (id, newStatus) => {
     try {
-      await api.put(`/leads/${id}`, { status: newStatus });
+      await api.put(`/leads/${id}`, { status: newStatus }); showToast(`Lead ${newStatus}`);
       fetchLeads();
     } catch (err) {
       console.error('Failed to update lead status:', err);
@@ -90,6 +113,7 @@ export default function LeadCRM() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Lead CRM"
         subtitle={`${leads.length} leads • ${conversionRate}% conversion`}
@@ -150,6 +174,7 @@ export default function LeadCRM() {
                       </div>
 
                       <div className="pt-2 border-t flex items-center justify-between gap-2">
+                        <Button variant="outline" size="sm" onClick={() => openEditLead(lead)}>Edit</Button>
                         <label className="text-[10px] font-medium text-muted-foreground">Status:</label>
                         <Select
                           className="h-7 text-xs w-28 py-0"
@@ -175,7 +200,7 @@ export default function LeadCRM() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Add New Lead"
+        title={editingLead ? 'Edit Lead' : 'Add New Lead'}
         footer={
           <>
             <Button variant="outline" onClick={() => setModalOpen(false)}>
@@ -250,6 +275,7 @@ export default function LeadCRM() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

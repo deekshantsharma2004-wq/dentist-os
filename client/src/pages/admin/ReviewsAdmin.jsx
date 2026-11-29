@@ -14,7 +14,10 @@ import {
   Avatar,
   StarRating,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
 import { getSession } from '../../lib/auth';
@@ -23,6 +26,9 @@ import { Star, Trash2 } from 'lucide-react';
 export default function ReviewsAdmin() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [statusFilter, setStatusFilter] = useState('All');
   const [sourceFilter, setSourceFilter] = useState('All sources');
 
@@ -38,11 +44,12 @@ export default function ReviewsAdmin() {
 
   const fetchReviews = async () => {
     try {
-      setLoading(true);
+      setLoading(true); setLoadError('');
       const data = await api.get('/reviews');
       setReviews(data || []);
     } catch (err) {
       console.error('Error fetching reviews:', err);
+      setLoadError('Reviews load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -59,6 +66,17 @@ export default function ReviewsAdmin() {
       fetchReviews();
     } catch (err) {
       setActionError(err.message || 'Could not publish this review.');
+    }
+  };
+
+  const handleUnpublish = async (review) => {
+    setActionError('');
+    try {
+      await api.put(`/reviews/${review.id}`, { status: 'pending' });
+      showToast('Review unpublished — ab public site par nahi dikhegi');
+      fetchReviews();
+    } catch (err) {
+      setActionError(err.message || 'Could not unpublish this review.');
     }
   };
 
@@ -88,13 +106,18 @@ export default function ReviewsAdmin() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this review?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/reviews/${id}`);
+      await api.del(`/reviews/${confirmDel.id}`);
+      showToast('Review deleted');
+      setConfirmDel(null);
       fetchReviews();
     } catch (err) {
-      console.error('Error deleting review:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -131,6 +154,7 @@ export default function ReviewsAdmin() {
   return (
     <div className="space-y-6">
       <PageHeader title="Reviews" subtitle="Manage patient reviews and ratings" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchReviews} retryLabel="Dobara load karo" />}
 
       {actionError && (
         <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
@@ -254,6 +278,9 @@ export default function ReviewsAdmin() {
                         Publish
                       </Button>
                     )}
+                    {review.status === 'published' && canPublish && (
+                      <Button size="sm" variant="outline" onClick={() => handleUnpublish(review)}>Unpublish</Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={() => handleOpenRespondModal(review)}>
                       Respond
                     </Button>
@@ -261,7 +288,7 @@ export default function ReviewsAdmin() {
                       size="sm"
                       variant="ghost"
                       className="text-destructive hover:bg-destructive/10"
-                      onClick={() => handleDelete(review.id)}
+                      onClick={() => handleDelete(review)}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -307,6 +334,10 @@ export default function ReviewsAdmin() {
           </div>
         </div>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete review?"
+        message="Ye review hat jayegi."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

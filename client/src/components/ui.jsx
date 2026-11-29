@@ -275,6 +275,33 @@ export function OfflineBanner() {
   );
 }
 
+/** Toast state helper: const { toast, showToast, toastEl } = useToast(); render toastEl once. */
+export function useToast() {
+  const [toast, setToast] = useState('');
+  const showToast = (msg) => { setToast(''); requestAnimationFrame(() => setToast(msg)); };
+  const toastEl = <SuccessToast message={toast} onClose={() => setToast('')} />;
+  return { toast, showToast, toastEl };
+}
+
+/** Confirm dialog (replaces window.confirm). onConfirm runs the action. */
+export function ConfirmModal({ open, onClose, title = 'Are you sure?', message, confirmLabel = 'Delete', onConfirm, busy }) {
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={(
+        <>
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button variant="destructive" onClick={onConfirm} disabled={busy}>{busy ? 'Working…' : confirmLabel}</Button>
+        </>
+      )}
+    >
+      <p className="text-sm text-muted-foreground">{message}</p>
+    </Modal>
+  );
+}
+
 /** Small success confirmation toast. Auto-dismisses. */
 export function SuccessToast({ message, onClose }) {
   useEffect(() => {

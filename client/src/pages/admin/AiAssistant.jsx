@@ -7,7 +7,10 @@ import {
   CardHeader,
   CardTitle,
   Input,
-  PageHeader
+  PageHeader,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatINR } from '../../lib/utils';
 import { Bot, Send, Sparkles } from 'lucide-react';
@@ -39,6 +42,7 @@ export default function AiAssistant() {
         if (revs) setReviewsData(revs);
       } catch (err) {
         console.error('Error loading AI assistant data:', err);
+      setLoadError('Data load nahi hua.');
       }
     }
     loadData();
@@ -133,6 +137,7 @@ export default function AiAssistant() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       <PageHeader title="Practice Helper" subtitle="Keyword helper for staff (schedule, summary, reviews, stock) — not a patient bot. Patient WhatsApp drafts live in Automations approval queue." />
+      {loadError && <ErrorState message={loadError} onRetry={() => window.location.reload()} retryLabel="Dobara load karo" />}
 
       <Card className="h-[550px] flex flex-col border shadow-sm">
         <CardHeader className="py-3 px-4 border-b bg-muted/20 flex flex-row items-center gap-2">
@@ -214,6 +219,7 @@ export default function AiAssistant() {
           </Button>
         </div>
       </Card>
+      {toastEl}
     </div>
   );
 }

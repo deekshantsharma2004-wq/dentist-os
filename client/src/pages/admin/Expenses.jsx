@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Select, Modal, PageHeader, StatCard, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Select, Modal, PageHeader, StatCard, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { Plus, Trash2, Wallet, AlertTriangle, Receipt } from 'lucide-react';
 
@@ -9,6 +12,8 @@ const CATEGORIES = ['Rent', 'Salary', 'Lab', 'Materials', 'Utilities', 'Marketin
 export default function Expenses() {
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [filter, setFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [category, setCategory] = useState('Lab');
@@ -27,6 +32,7 @@ export default function Expenses() {
       setExpenses(data || []);
     } catch (err) {
       console.error('Failed to load expenses:', err);
+      setLoadError('Expenses load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -76,6 +82,7 @@ export default function Expenses() {
         subtitle="Clinic kharcha aur lab/vendor dues — profit ka sach yahin dikhega"
         actions={<Button onClick={() => setModalOpen(true)}><Plus className="h-4 w-4" /> New Expense</Button>}
       />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Expenses This Month" value={formatINR(thisMonthTotal)} sub={`${thisMonth.length} entries`} icon={Receipt} />
         <StatCard label="Payables Pending" value={formatINR(pendingSum)} sub={`${pending.length} bills to pay`} icon={Wallet} />
@@ -171,6 +178,7 @@ export default function Expenses() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

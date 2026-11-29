@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState } from '../../components/ui';
+import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import AllergyBanner from '../../components/AllergyBanner.jsx';
 import { Plus, Pencil, Printer } from 'lucide-react';
@@ -26,6 +29,8 @@ export default function ClinicalNotes() {
   const [patients, setPatients] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [tab, setTab] = useState('notes');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -37,7 +42,7 @@ export default function ClinicalNotes() {
     try {
       const [r, p, d] = await Promise.all([api.get('/clinicalNotes'), api.get('/patients'), api.get('/dentists')]);
       setRows(r || []); setPatients(p || []); setDentists(d || []);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
+    } catch (e) { setLoadError('Clinical notes load nahi hue.'); console.error(e); } finally { setLoading(false); }
   };
   useEffect(() => { fetchData(); }, []);
   const patientOf = (id) => patients.find((x) => String(x.id) === String(id));
@@ -65,6 +70,7 @@ export default function ClinicalNotes() {
     <div className="space-y-6">
       <PageHeader title="Clinical Notes (SOAP)" subtitle="Structured visit notes + printable post-op sheets. Notes can be amended (edit) — they are the medicolegal record, so there is no delete button."
         actions={tab === 'notes' ? <Button onClick={openAdd}><Plus className="h-4 w-4" /> New Note</Button> : null} />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <div className="flex border-b">
         {[['notes', 'SOAP Notes'], ['sheets', 'Post-op Sheets']].map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}>{label}</button>
@@ -114,6 +120,7 @@ export default function ClinicalNotes() {
           <p className="text-xs text-muted-foreground">Templates are starting points only — edit to match the actual visit before saving.</p>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

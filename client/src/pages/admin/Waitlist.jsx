@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Select, Modal, PageHeader, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Select, Modal, PageHeader, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate } from '../../lib/utils';
 import { Plus, Trash2, RefreshCw, Check, X } from 'lucide-react';
 
@@ -9,6 +12,8 @@ export default function Waitlist() {
   const [offers, setOffers] = useState([]);
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [patientId, setPatientId] = useState('');
   const [service, setService] = useState('');
@@ -25,6 +30,7 @@ export default function Waitlist() {
       setEntries(w || []); setOffers(o || []); setPatients(p || []);
     } catch (err) {
       console.error('Failed to load waitlist:', err);
+      setLoadError('Waitlist load nahi hui.');
     } finally {
       setLoading(false);
     }
@@ -96,6 +102,7 @@ export default function Waitlist() {
           <Button onClick={() => { setPatientId(patients[0] ? String(patients[0].id) : ''); setModalOpen(true); }}><Plus className="h-4 w-4" /> Add to Waitlist</Button>
         </>}
       />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       {message && <div className="rounded-lg bg-muted p-3 text-sm">{message}</div>}
       {error && <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
 
@@ -176,6 +183,7 @@ export default function Waitlist() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

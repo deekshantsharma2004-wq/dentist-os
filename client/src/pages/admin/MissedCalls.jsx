@@ -1,11 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Select, Modal, PageHeader, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Select, Modal, PageHeader, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { Plus, Trash2, PhoneCall, Info } from 'lucide-react';
 
 export default function MissedCalls() {
   const [calls, setCalls] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -21,6 +26,7 @@ export default function MissedCalls() {
       setCalls(data || []);
     } catch (err) {
       console.error('Failed to load missed calls:', err);
+      setLoadError('Missed calls load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -73,6 +79,7 @@ export default function MissedCalls() {
         subtitle="Clinic phone par aayi missed calls ka manual log — koi call chhootne na paye"
         actions={<Button onClick={() => setModalOpen(true)}><Plus className="h-4 w-4" /> Log a Missed Call</Button>}
       />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-sm">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
         <span><strong>Manual log hai.</strong> Koi phone system connected nahi hai — staff clinic phone dekhkar entry haath se daalta hai. "Callback Task" sirf Tasks page me kaam banata hai; call ya WhatsApp system nahi bhejta.</span>
@@ -140,6 +147,7 @@ export default function MissedCalls() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

@@ -13,7 +13,10 @@ import {
   PageHeader,
   Avatar,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { Plus, Calendar, Trash2 } from 'lucide-react';
@@ -26,9 +29,13 @@ export default function Appointments() {
   const [patients, setPatients] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingAppt, setEditingAppt] = useState(null);
+  const [confirmDel, setConfirmDel] = useState(null);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
     patientId: '',
@@ -60,6 +67,7 @@ export default function Appointments() {
       }
     } catch (err) {
       console.error('Failed to load appointments data:', err);
+      setLoadError('Appointments load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -70,6 +78,7 @@ export default function Appointments() {
   }, []);
 
   const openNewModal = () => {
+    setEditingAppt(null);
     setForm({
       patientId: patients.length > 0 ? String(patients[0].id) : '',
       dentistId: dentists.length > 0 ? String(dentists[0].id) : '',
@@ -83,10 +92,26 @@ export default function Appointments() {
     setModalOpen(true);
   };
 
+  const openReschedule = (appt) => {
+    setEditingAppt(appt);
+    setForm({
+      patientId: String(appt.patientId || ''),
+      dentistId: appt.dentistId ? String(appt.dentistId) : '',
+      date: appt.date || todayISO(),
+      time: appt.time || '09:00',
+      type: appt.type || 'checkup',
+      procedure: appt.procedure || '',
+      fee: appt.fee ?? 0,
+      status: appt.status || 'Scheduled'
+    });
+    setFormError('');
+    setModalOpen(true);
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/appointments', {
+      const payload = {
         patientId: Number(form.patientId),
         dentistId: form.dentistId ? Number(form.dentistId) : null,
         date: form.date,
@@ -95,9 +120,11 @@ export default function Appointments() {
         procedure: form.procedure || 'Consultation',
         fee: Number(form.fee || 0),
         status: form.status
-      });
+      };
+      if (editingAppt) await api.put(`/appointments/${editingAppt.id}`, payload);
+      else await api.post('/appointments', payload);
 
-      setModalOpen(false);
+      setModalOpen(false); showToast(editingAppt ? 'Appointment rescheduled' : 'Appointment booked');
       setFormError('');
       fetchData();
     } catch (err) {
@@ -107,20 +134,23 @@ export default function Appointments() {
 
   const handleStatusChange = async (id, newStatus) => {
     try {
-      await api.put(`/appointments/${id}`, { status: newStatus });
+      await api.put(`/appointments/${id}`, { status: newStatus }); showToast(`Appointment ${newStatus}`);
       fetchData();
     } catch (err) {
       console.error('Failed to update status:', err);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel and delete this appointment?')) return;
+  const handleDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/appointments/${id}`);
+      await api.del(`/appointments/${confirmDel.id}`);
+      showToast('Appointment deleted');
+      setConfirmDel(null);
       fetchData();
     } catch (err) {
-      console.error('Failed to delete appointment:', err);
+      setFormError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -147,6 +177,7 @@ export default function Appointments() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Appointments"
         subtitle={`${appointments.length} appointments • ${formatDate(todayISO())}`}
@@ -226,11 +257,12 @@ export default function Appointments() {
                                 ))}
                               </Select>
                             </div>
+                            <Button variant="outline" size="sm" onClick={() => openReschedule(a)} title="Reschedule">Reschedule</Button>
                             <Button
                               variant="ghost"
                               size="sm"
                               className="text-destructive hover:text-destructive h-8 w-8 p-0"
-                              onClick={() => handleDelete(a.id)}
+                              onClick={() => setConfirmDel(a)}
                               title="Delete appointment"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -251,14 +283,14 @@ export default function Appointments() {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Schedule New Appointment"
+        title={editingAppt ? 'Reschedule Appointment' : 'Schedule New Appointment'}
         footer={
           <>
             <Button variant="outline" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
             <Button variant="primary" onClick={handleCreate}>
-              Book Appointment
+              {editingAppt ? 'Save New Time' : 'Book Appointment'}
             </Button>
           </>
         }
@@ -373,6 +405,10 @@ export default function Appointments() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete appointment?"
+        message="Ye appointment cancel ho jayegi. Record audit me rahega."
+        confirmLabel="Delete" onConfirm={handleDelete} />
+      {toastEl}
     </div>
   );
 }

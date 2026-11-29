@@ -9,13 +9,19 @@ import {
   Modal,
   PageHeader,
   StatCard,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { Package, AlertTriangle, Plus, Trash2 } from 'lucide-react';
 
 export default function Inventory() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
 
   // Add Item Modal state
   const [openAddModal, setOpenModal] = useState(false);
@@ -40,6 +46,7 @@ export default function Inventory() {
       setItems(data || []);
     } catch (err) {
       console.error('Error fetching inventory:', err);
+      setLoadError('Inventory load nahi hua.');
     } finally {
       setLoading(false);
     }
@@ -98,13 +105,18 @@ export default function Inventory() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this item from inventory?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/inventory/${id}`);
+      await api.del(`/inventory/${confirmDel.id}`);
+      showToast('Item deleted');
+      setConfirmDel(null);
       fetchInventory();
     } catch (err) {
-      console.error('Error deleting inventory item:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -116,6 +128,7 @@ export default function Inventory() {
         actions={
           <Button onClick={() => setOpenModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchInventory} retryLabel="Dobara load karo" />}
             Add Item
           </Button>
         }
@@ -191,7 +204,7 @@ export default function Inventory() {
                               size="sm"
                               variant="ghost"
                               className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                              onClick={() => handleDelete(item.id)}
+                              onClick={() => handleDelete(item)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
@@ -328,6 +341,10 @@ export default function Inventory() {
           </div>
         </div>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete inventory item?"
+        message="Ye item inventory se hat jayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

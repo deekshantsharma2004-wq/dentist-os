@@ -107,3 +107,13 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Demo parity (api-demo.js) + server routes; LS key v10→v11
 - Smoke: dono build PASS, server API 10/10 PASS (temp DB; real db.json untouched). Deploy nahi hua.
 - ⬜ Weekly draft automation — sirf plan (research/39), cron founder haan ke baad
+
+## Fix-All round (30 Nov 2026, research/45 — founder order "GO ON FIX ALL")
+- ✅ SuccessToast wired: Settings, WebsiteMgr, Patients, Invoices (save + mark-paid + status), Appointments (book/reschedule/status), Leads (add/edit/status), Blog (save/publish/unpublish), Staff, Intake convert, review unpublish
+- ✅ ErrorState (plain language + retry) ALL admin pages par: Patients, Appointments, Invoices, Leads, Dashboard, Dentists, Automations, Reviews, Blog, Settings, WebsiteMgr, Expenses, Tasks, Recall, Social, Inventory, QR, TreatmentPlans, ClinicalNotes, Consents, LabTracker, Prescriptions, Waitlist, MissedCalls, Intake, WhatsApp, Agency, Practice Helper
+- ✅ Edit-UI: Patients edit (pehle se tha, ab toast + no fake lastVisit), Appointments Reschedule (date/time edit, double-book 409 server se), Invoices status select (Paid locked), Leads edit modal (name/phone/source/status/notes)
+- ✅ Staff & Logins page (/admin/staff, admin+super): list, add (temp password, force-change), role change, deactivate/reactivate — server+demo parity; inactive login blocked; khud ko deactivate/role-change band; last-admin guard; audit log entries
+- ✅ window.confirm → ConfirmModal: Automations, Dentists, Inventory, Patients, QR, Reviews, Social, Agency, LabTracker, BlogAdmin, Appointments (repo rule ab poori)
+- ✅ Blog: article-to-article inline links [text](/blog/slug) safe renderer se (koi HTML inject nahi), cover photo field (admin + public render), sitemap dynamic note
+- ✅ MAJOR fixes: review unpublish, intake→patient convert, incident close, Tasks assignees asal dentists se (fake naam hate), money guard server+demo (negative/zero amount 400), 404 page + ErrorBoundary
+- Smoke: dono build PASS, server API 23/23 PASS (temp DB port 4021; real db.json untouched). Deploy nahi hua — parent karega.

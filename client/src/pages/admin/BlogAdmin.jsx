@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, StatCard, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, StatCard, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate } from '../../lib/utils';
 import { Plus, Trash2, PenLine, Eye, EyeOff, FileText, Globe, ShieldAlert } from 'lucide-react';
 
-const EMPTY = { title: '', slug: '', excerpt: '', body: '', author: 'SmileCraft Dental Team', serviceName: '', tags: '', status: 'draft' };
+const EMPTY = { title: '', slug: '', excerpt: '', body: '', author: 'SmileCraft Dental Team', serviceName: '', tags: '', status: 'draft', coverImage: '' };
 
 function slugify(title) {
   return String(title || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
@@ -14,6 +17,9 @@ export default function BlogAdmin() {
   const [posts, setPosts] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [filter, setFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null); // post being edited, null = new
@@ -23,7 +29,7 @@ export default function BlogAdmin() {
 
   const fetchData = async () => {
     try {
-      setLoading(true);
+      setLoading(true); setLoadError('');
       const [data, settings] = await Promise.all([
         api.get('/blogPosts'),
         api.get('/settings/mine').catch(() => null)
@@ -32,6 +38,7 @@ export default function BlogAdmin() {
       if (settings?.services) setServices(settings.services);
     } catch (err) {
       console.error('Failed to load blog posts:', err);
+      setError('Articles load nahi hue. Dobara try karo.');
     } finally {
       setLoading(false);
     }
@@ -69,7 +76,7 @@ export default function BlogAdmin() {
     try {
       if (editing) await api.put(`/blogPosts/${editing.id}`, payload);
       else await api.post('/blogPosts', payload);
-      setModalOpen(false);
+      setModalOpen(false); showToast(editing ? 'Article updated' : 'Article draft saved');
       fetchData();
     } catch (err) {
       setError(err.message || 'Article save nahi hua. Dobara try karein.');
@@ -80,17 +87,26 @@ export default function BlogAdmin() {
 
   const handleTogglePublish = async (post) => {
     try {
-      await api.put(`/blogPosts/${post.id}`, { status: post.status === 'published' ? 'draft' : 'published' });
+      await api.put(`/blogPosts/${post.id}`, { status: post.status === 'published' ? 'draft' : 'published' }); showToast(post.status === 'published' ? 'Article unpublished (draft)' : 'Article published');
       fetchData();
     } catch (err) {
       setError(err.message || 'Status change nahi hua.');
     }
   };
 
-  const handleDelete = async (post) => {
-    if (!window.confirm(`"${post.title}" delete kar dein? Ye wapas nahi aayega.`)) return;
-    try { await api.del(`/blogPosts/${post.id}`); fetchData(); }
-    catch (err) { console.error('Failed to delete post:', err); }
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
+    try {
+      await api.del(`/blogPosts/${confirmDel.id}`);
+      showToast('Article deleted');
+      setConfirmDel(null);
+      fetchData();
+    } catch (err) {
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
+    }
   };
 
   const published = posts.filter((p) => p.status === 'published');
@@ -99,6 +115,7 @@ export default function BlogAdmin() {
 
   return (
     <div className="space-y-6">
+      {error && <ErrorState message={error} onRetry={fetchData} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Blog Articles"
         subtitle="SEO/GEO/AEO articles — pehle Draft, dentist/admin approve kare tabhi Published. Kuch bhi apne-aap publish nahi hota."
@@ -188,6 +205,7 @@ export default function BlogAdmin() {
             <div className="space-y-1">
               <label className="text-sm font-medium">Author</label>
               <Input value={form.author} onChange={(e) => set('author', e.target.value)} />
+          <Input value={form.coverImage} onChange={(e) => set('coverImage', e.target.value)} placeholder="Cover photo URL (optional)" />
             </div>
             <div className="space-y-1">
               <label className="text-sm font-medium">Related service (booking link)</label>
@@ -214,6 +232,10 @@ export default function BlogAdmin() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete article?"
+        message="Ye article wapas nahi aayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

@@ -11,7 +11,10 @@ import {
   PageHeader,
   StatCard,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { Building2, TrendingUp, Plus, Trash2 } from 'lucide-react';
@@ -19,6 +22,9 @@ import { Building2, TrendingUp, Plus, Trash2 } from 'lucide-react';
 export default function Agency() {
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [openModal, setOpenModal] = useState(false);
 
   // Form state
@@ -42,6 +48,7 @@ export default function Agency() {
       setClients(data || []);
     } catch (err) {
       console.error('Error fetching clients:', err);
+      setLoadError('Clinics load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -97,13 +104,18 @@ export default function Agency() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this client clinic?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/tenants/${id}`);
+      await api.del(`/tenants/${confirmDel.id}`);
+      showToast('Clinic deleted');
+      setConfirmDel(null);
       fetchClients();
     } catch (err) {
-      console.error('Error deleting client:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -115,6 +127,7 @@ export default function Agency() {
         actions={
           <Button onClick={() => setOpenModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchClients} retryLabel="Dobara load karo" />}
             Add Client
           </Button>
         }
@@ -180,7 +193,7 @@ export default function Agency() {
                           size="sm"
                           variant="ghost"
                           className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                          onClick={() => handleDelete(client.id)}
+                          onClick={() => handleDelete(client)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -313,6 +326,10 @@ export default function Agency() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete client clinic?"
+        message="Ye clinic aur uska data hat jayega. Ye wapas nahi aayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

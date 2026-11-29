@@ -8,7 +8,10 @@ import {
   Select,
   Modal,
   PageHeader,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
 import { Zap, Plus, Trash2, Play, Check, X } from 'lucide-react';
@@ -16,6 +19,9 @@ import { Zap, Plus, Trash2, Play, Check, X } from 'lucide-react';
 export default function Automations() {
   const [automations, setAutomations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [openModal, setOpenModal] = useState(false);
 
   // New automation state
@@ -35,11 +41,12 @@ export default function Automations() {
 
   const fetchAutomations = async () => {
     try {
-      setLoading(true);
+      setLoading(true); setLoadError('');
       const data = await api.get('/automations');
       setAutomations(data || []);
     } catch (err) {
       console.error('Error fetching automations:', err);
+      setLoadError('Automations load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -130,18 +137,24 @@ export default function Automations() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this automation rule?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/automations/${id}`);
+      await api.del(`/automations/${confirmDel.id}`);
+      showToast('Automation rule deleted');
+      setConfirmDel(null);
       fetchAutomations();
     } catch (err) {
-      console.error('Error deleting automation:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchAutomations} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Automations"
         subtitle={`${totalCount} rules • ${activeCount} active`}
@@ -260,7 +273,7 @@ export default function Automations() {
                           size="sm"
                           variant="ghost"
                           className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                          onClick={() => handleDelete(item.id)}
+                          onClick={() => handleDelete(item)}
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -343,6 +356,10 @@ export default function Automations() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete automation rule?"
+        message="Ye rule band ho jayegi aur dobara nahi chalegi."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

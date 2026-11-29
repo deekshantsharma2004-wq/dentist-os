@@ -9,13 +9,18 @@ import {
   Badge,
   Input,
   Avatar,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { MessageCircle, Send } from 'lucide-react';
 
 export default function WhatsApp() {
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   // Real connection state from Integrations config — never a hardcoded badge.
   const [whatsappConnected, setWhatsappConnected] = useState(false);
   const [selectedChatId, setSelectedChatId] = useState(null);
@@ -41,6 +46,7 @@ export default function WhatsApp() {
       }
     } catch (err) {
       console.error('Error fetching whatsapp chats:', err);
+      setLoadError('WhatsApp chats load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -133,6 +139,7 @@ export default function WhatsApp() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchChats} retryLabel="Dobara load karo" />}
       {/* Banner Card */}
       <Card className="bg-emerald-50 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800">
         <CardContent className="p-4 flex items-center gap-3 text-emerald-800 dark:text-emerald-300">
@@ -304,6 +311,7 @@ export default function WhatsApp() {
           </div>
         )}
       </Card>
+      {toastEl}
     </div>
   );
 }

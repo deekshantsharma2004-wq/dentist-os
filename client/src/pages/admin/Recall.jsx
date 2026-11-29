@@ -10,7 +10,10 @@ import {
   PageHeader,
   Avatar,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, Send, Trash2 } from 'lucide-react';
@@ -19,6 +22,8 @@ export default function Recall() {
   const [recalls, setRecalls] = useState([]);
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [noticeError, setNoticeError] = useState('');
@@ -41,6 +46,7 @@ export default function Recall() {
       setPatients(patData || []);
     } catch (err) {
       console.error('Failed to load recalls:', err);
+      setLoadError('Recall list load nahi hui.');
     } finally {
       setLoading(false);
     }
@@ -124,6 +130,7 @@ export default function Recall() {
         actions={
           <Button onClick={openModal}>
             <Plus className="h-4 w-4" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
             New Recall
           </Button>
         }
@@ -291,6 +298,7 @@ export default function Recall() {
           This recall reminder for {confirmDelete ? getPatientName(confirmDelete.patientId) : ''} will be removed permanently.
         </p>
       </Modal>
+      {toastEl}
     </div>
   );
 }

@@ -13,7 +13,10 @@ import {
   Modal,
   PageHeader,
   EmptyState,
-  statusVariant
+  statusVariant,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import {
@@ -29,6 +32,9 @@ import {
 export default function Social() {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [openModal, setOpenModal] = useState(false);
 
   // New post form state
@@ -48,6 +54,7 @@ export default function Social() {
       setPosts(data || []);
     } catch (err) {
       console.error('Error fetching social posts:', err);
+      setLoadError('Social posts load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -79,13 +86,18 @@ export default function Social() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this social post?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/socialPosts/${id}`);
+      await api.del(`/socialPosts/${confirmDel.id}`);
+      showToast('Post deleted');
+      setConfirmDel(null);
       fetchPosts();
     } catch (err) {
-      console.error('Error deleting post:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -134,6 +146,7 @@ export default function Social() {
         actions={
           <Button onClick={() => setOpenModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchPosts} retryLabel="Dobara load karo" />}
             Add Post
           </Button>
         }
@@ -170,7 +183,7 @@ export default function Social() {
                     size="sm"
                     variant="ghost"
                     className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-                    onClick={() => handleDelete(post.id)}
+                    onClick={() => handleDelete(post)}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -254,6 +267,10 @@ export default function Social() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete social post?"
+        message="Ye post draft hat jayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

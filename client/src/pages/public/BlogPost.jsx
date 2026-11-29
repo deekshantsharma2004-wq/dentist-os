@@ -8,6 +8,23 @@ import { CalendarDays, User, ArrowLeft, Info } from 'lucide-react';
 
 // Safe plain-text renderer: paragraphs, "## " headings, "- " bullets.
 // No HTML is ever injected — article text renders as React text only.
+// Inline links: [text](/blog/slug) or [text](#/book) render as React <Link>/a — never raw HTML.
+function renderInline(text) {
+  const parts = [];
+  const re = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0, m, k = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    const href = m[2];
+    if (/^javascript:|^data:/i.test(href)) parts.push(m[1]);
+    else if (href.startsWith('/')) parts.push(<Link key={k++} to={href} className="font-medium text-primary underline">{m[1]}</Link>);
+    else if (href.startsWith('#/')) parts.push(<Link key={k++} to={href.slice(1)} className="font-medium text-primary underline">{m[1]}</Link>);
+    else parts.push(<a key={k++} href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">{m[1]}</a>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts.length ? parts : text;
+}
 function renderBody(body) {
   const blocks = [];
   let list = null;
@@ -88,6 +105,7 @@ export default function BlogPost() {
 
       <header className="space-y-3">
         <h1 className="text-2xl md:text-3xl font-bold leading-tight">{post.title}</h1>
+        {post.coverImage && <img src={post.coverImage} alt={post.title} className="mt-4 w-full rounded-lg object-cover" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1"><User className="h-3.5 w-3.5" /> {post.author || 'Clinic Team'}</span>
           {post.publishedAt && (
@@ -100,13 +118,13 @@ export default function BlogPost() {
 
       <div className="space-y-4 text-[15px] leading-relaxed">
         {blocks.map((b, i) => {
-          if (b.type === 'h2') return <h2 key={i} className="pt-2 text-lg font-bold">{b.text}</h2>;
+          if (b.type === 'h2') return <h2 key={i} className="pt-2 text-lg font-bold">{renderInline(b.text)}</h2>;
           if (b.type === 'list') return (
             <ul key={i} className="list-disc space-y-1.5 pl-5">
-              {b.items.map((item, j) => <li key={j}>{item}</li>)}
+              {b.items.map((item, j) => <li key={j}>{renderInline(item)}</li>)}
             </ul>
           );
-          return <p key={i}>{b.text}</p>;
+          return <p key={i}>{renderInline(b.text)}</p>;
         })}
       </div>
 

@@ -14,7 +14,10 @@ import {
   StatCard,
   Avatar,
   statusVariant,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, formatINR } from '../../lib/utils';
 import {
@@ -39,6 +42,8 @@ import {
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
 
   // Goal modal state
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -62,6 +67,7 @@ export default function Dashboard() {
       }
     } catch (err) {
       console.error('Failed to load dashboard:', err);
+      setLoadError('Dashboard load nahi hua.');
     } finally {
       setLoading(false);
     }
@@ -128,6 +134,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <PageHeader title="Dashboard" subtitle="Overview of your practice today" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchDashboard} retryLabel="Dobara load karo" />}
 
       {/* Top 4 Stat Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -485,6 +492,7 @@ export default function Dashboard() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

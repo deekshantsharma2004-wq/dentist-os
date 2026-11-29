@@ -10,13 +10,19 @@ import {
   PageHeader,
   Avatar,
   StarRating,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { Plus, Clock, Pencil, Trash2 } from 'lucide-react';
 
 export default function Dentists() {
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -36,6 +42,7 @@ export default function Dentists() {
       setDentists(data || []);
     } catch (err) {
       console.error('Failed to load dentists:', err);
+      setLoadError('Dentists load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -96,13 +103,18 @@ export default function Dentists() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure you want to remove this dentist from the roster?')) return;
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
     try {
-      await api.del(`/dentists/${id}`);
+      await api.del(`/dentists/${confirmDel.id}`);
+      showToast('Dentist removed');
+      setConfirmDel(null);
       fetchDentists();
     } catch (err) {
-      console.error('Failed to delete dentist:', err);
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
     }
   };
 
@@ -112,6 +124,7 @@ export default function Dentists() {
 
   return (
     <div className="space-y-6">
+      {loadError && <ErrorState message={loadError} onRetry={fetchDentists} retryLabel="Dobara load karo" />}
       <PageHeader
         title="Dentists"
         subtitle={`${dentists.length} practitioners`}
@@ -159,7 +172,7 @@ export default function Dentists() {
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                      onClick={() => handleDelete(d.id)}
+                      onClick={() => handleDelete(d)}
                       title="Delete dentist"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -274,6 +287,10 @@ export default function Dentists() {
           </div>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Remove dentist?"
+        message="Ye dentist roster se hat jayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

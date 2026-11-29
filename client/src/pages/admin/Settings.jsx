@@ -8,12 +8,17 @@ import {
   CardTitle,
   Input,
   Textarea,
-  PageHeader
+  PageHeader,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { Plus, Trash2, CheckCircle2 } from 'lucide-react';
 
 export default function Settings() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [saving, setSaving] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -56,7 +61,7 @@ export default function Settings() {
   useEffect(() => {
     async function loadSettings() {
       try {
-        setLoading(true);
+        setLoading(true); setLoadError('');
         const data = await api.get('/settings/mine');
         if (data) {
           setSettings({
@@ -95,6 +100,7 @@ export default function Settings() {
         }
       } catch (err) {
         console.error('Error fetching settings:', err);
+      setLoadError('Settings load nahi hue.');
       } finally {
         setLoading(false);
       }
@@ -112,7 +118,7 @@ export default function Settings() {
       if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) throw new Error('Enter a valid 15-character GSTIN.');
       setSaving(true);
       await api.put('/settings', { ...settings, billingProfile: { ...billing, gstin } });
-      setShowSuccess(true);
+      setShowSuccess(true); showToast('Settings saved — website update ho gayi');
       setTimeout(() => setShowSuccess(false), 3000);
     } catch (err) {
       setSaveError(err.message || 'Could not save settings.');
@@ -172,6 +178,7 @@ export default function Settings() {
           </Button>
         }
       />
+      {loadError && <ErrorState message={loadError} onRetry={() => window.location.reload()} retryLabel="Dobara load karo" />}
 
       {showSuccess && (
         <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-emerald-800 flex items-center gap-2">
@@ -664,6 +671,7 @@ export default function Settings() {
           {saving ? 'Saving...' : 'Save Changes'}
         </Button>
       </div>
+          {toastEl}
     </form>
   );
 }

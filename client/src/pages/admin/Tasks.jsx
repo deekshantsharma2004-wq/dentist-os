@@ -8,7 +8,10 @@ import {
   Select,
   Modal,
   PageHeader,
-  EmptyState
+  EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, CheckCircle2, Trash2 } from 'lucide-react';
@@ -16,6 +19,8 @@ import { Plus, CheckCircle2, Trash2 } from 'lucide-react';
 export default function Tasks() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
   const [filter, setFilter] = useState('Pending');
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -24,7 +29,8 @@ export default function Tasks() {
   const [assignee, setAssignee] = useState('Reception');
   const [due, setDue] = useState(todayISO());
 
-  const assignees = ['Reception', 'Front Desk', 'Dr. Ananya', 'Dr. Vikram', 'Dr. Meera', 'Admin'];
+  const [assignees, setAssignees] = useState(['Reception', 'Front Desk', 'Admin']);
+  useEffect(() => { api.get('/dentists').then((d) => { if (Array.isArray(d) && d.length) setAssignees(['Reception', 'Front Desk', 'Admin', ...d.map((x) => x.name)]); }).catch(() => {}); }, []);
 
   const fetchTasks = async () => {
     try {
@@ -33,6 +39,7 @@ export default function Tasks() {
       setTasks(data || []);
     } catch (err) {
       console.error('Failed to load tasks:', err);
+      setLoadError('Tasks load nahi hue.');
     } finally {
       setLoading(false);
     }
@@ -103,6 +110,7 @@ export default function Tasks() {
         actions={
           <Button onClick={openModal}>
             <Plus className="h-4 w-4" />
+      {loadError && <ErrorState message={loadError} onRetry={fetchTasks} retryLabel="Dobara load karo" />}
             Add Task
           </Button>
         }
@@ -235,6 +243,7 @@ export default function Tasks() {
           </div>
         </form>
       </Modal>
+      {toastEl}
     </div>
   );
 }

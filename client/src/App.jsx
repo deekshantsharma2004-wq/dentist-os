@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import PublicLayout from './components/PublicLayout.jsx';
 import AdminLayout from './components/AdminLayout.jsx';
@@ -36,6 +36,7 @@ import Integrations from './pages/admin/Integrations.jsx';
 import Agency from './pages/admin/Agency.jsx';
 import WebsiteMgr from './pages/admin/WebsiteMgr.jsx';
 import Compliance from './pages/admin/Compliance.jsx';
+import Staff from './pages/admin/Staff.jsx';
 import Expenses from './pages/admin/Expenses.jsx';
 import Waitlist from './pages/admin/Waitlist.jsx';
 import MissedCalls from './pages/admin/MissedCalls.jsx';
@@ -98,6 +99,7 @@ const R = {
   agency: [], // super only (RequireRole lets super through)
   website: ['admin'],
   compliance: ['admin'],
+  staff: ['admin', 'super'],
   expenses: ['admin'],
   waitlist: ['admin', 'front'],
   missedCalls: ['admin', 'front'],
@@ -109,9 +111,36 @@ const R = {
   blog: ['admin']
 };
 
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { crashed: false }; }
+  static getDerivedStateFromError() { return { crashed: true }; }
+  render() {
+    if (this.state.crashed) {
+      return (
+        <div className="mx-auto max-w-md p-10 text-center">
+          <p className="font-semibold">Page load me gadbad ho gayi</p>
+          <p className="mt-1 text-sm text-muted-foreground">Aapka saved data safe hai. Page dobara load karo.</p>
+          <button className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground" onClick={() => window.location.reload()}>Reload page</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function NotFound() {
+  return (
+    <div className="mx-auto max-w-md p-10 text-center">
+      <p className="text-2xl font-bold">Page nahi mila</p>
+      <p className="mt-1 text-sm text-muted-foreground">Ye link purana ya galat ho sakta hai.</p>
+      <a href="#/" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Home par jao</a>
+    </div>
+  );
+}
+
 export default function App() {
   return (
-    <>
+    <ErrorBoundary>
       <ScrollToTop />
       <Routes>
       <Route path="/admin-login" element={<AdminLogin />} />
@@ -157,6 +186,7 @@ export default function App() {
         <Route path="agency" element={<RequireRole roles={R.agency}><Agency /></RequireRole>} />
         <Route path="website" element={<RequireRole roles={R.website}><WebsiteMgr /></RequireRole>} />
         <Route path="compliance" element={<RequireRole roles={R.compliance}><Compliance /></RequireRole>} />
+        <Route path="staff" element={<RequireRole roles={R.staff}><Staff /></RequireRole>} />
         <Route path="expenses" element={<RequireRole roles={R.expenses}><Expenses /></RequireRole>} />
         <Route path="waitlist" element={<RequireRole roles={R.waitlist}><Waitlist /></RequireRole>} />
         <Route path="missed-calls" element={<RequireRole roles={R.missedCalls}><MissedCalls /></RequireRole>} />
@@ -167,7 +197,8 @@ export default function App() {
         <Route path="consents" element={<RequireRole roles={R.consents}><Consents /></RequireRole>} />
         <Route path="blog" element={<RequireRole roles={R.blog}><BlogAdmin /></RequireRole>} />
       </Route>
+        <Route path="*" element={<NotFound />} />
       </Routes>
-    </>
+    </ErrorBoundary>
   );
 }

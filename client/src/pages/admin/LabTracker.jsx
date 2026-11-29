@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant } from '../../components/ui';
+import { Button, Card, Badge, Input, Textarea, Select, Modal, PageHeader, EmptyState, statusVariant, ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import AllergyBanner from '../../components/AllergyBanner.jsx';
 import { Plus, Pencil, Trash2, AlertTriangle } from 'lucide-react';
@@ -12,6 +15,9 @@ export default function LabTracker() {
   const [patients, setPatients] = useState([]);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
+  const [confirmDel, setConfirmDel] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const empty = { patientId: '', tooth: '', workType: 'Crown', material: '', shade: '', labName: '', sentDate: todayISO(), expectedDate: '', trialDate: '', status: 'Sent', notes: '' };
@@ -21,7 +27,7 @@ export default function LabTracker() {
     try {
       const [c, p, a] = await Promise.all([api.get('/labCases'), api.get('/patients'), api.get('/appointments')]);
       setCases(c || []); setPatients(p || []); setAppointments(a || []);
-    } catch (e) { console.error(e); } finally { setLoading(false); }
+    } catch (e) { setLoadError('Lab cases load nahi hue.'); console.error(e); } finally { setLoading(false); }
   };
   useEffect(() => { fetchData(); }, []);
 
@@ -52,7 +58,20 @@ export default function LabTracker() {
     } catch (err) { console.error(err); }
   };
 
-  const handleDelete = async (id) => { if (!window.confirm('Delete this lab case?')) return; await api.del(`/labCases/${id}`); fetchData(); };
+  const handleDelete = (item) => setConfirmDel(item);
+
+  const doDelete = async () => {
+    if (!confirmDel) return;
+    try {
+      await api.del(`/labCases/${confirmDel.id}`);
+      showToast('Lab case deleted');
+      setConfirmDel(null);
+      fetchData();
+    } catch (err) {
+      setLoadError(err.message || 'Delete nahi hua.');
+      setConfirmDel(null);
+    }
+  };
   const changeStatus = async (id, status) => { await api.put(`/labCases/${id}`, { status }); fetchData(); };
 
   if (loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
@@ -61,6 +80,7 @@ export default function LabTracker() {
   return (
     <div className="space-y-6">
       <PageHeader title="Lab Tracker" subtitle={`${cases.length} cases · ${alerts.length} need attention`} actions={<Button onClick={openAdd}><Plus className="h-4 w-4" /> New Lab Case</Button>} />
+      {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
       {alerts.length > 0 && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <p className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4" /> {alerts.length} case(s) need attention</p>
@@ -83,7 +103,7 @@ export default function LabTracker() {
                   <Select className="h-8 w-36 text-xs" value={c.status} onChange={(e) => changeStatus(c.id, e.target.value)}>{STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}</Select></div></td>
                 <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1">
                   <Button variant="ghost" size="sm" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(c.id)}><Trash2 className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(c)}><Trash2 className="h-4 w-4" /></Button>
                 </div></td>
               </tr>); })}</tbody>
           </table></div>
@@ -110,6 +130,10 @@ export default function LabTracker() {
           <p className="text-xs text-muted-foreground">Share only a patient code with the lab — never the patient name or phone (DPDP).</p>
         </form>
       </Modal>
+      <ConfirmModal open={!!confirmDel} onClose={() => setConfirmDel(null)} title="Delete lab case?"
+        message="Ye lab case hat jayega."
+        confirmLabel="Delete" onConfirm={doDelete} />
+      {toastEl}
     </div>
   );
 }

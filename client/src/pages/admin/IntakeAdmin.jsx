@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Card, Badge, PageHeader, EmptyState } from '../../components/ui';
+import { Card, Badge, PageHeader, Button, EmptyState,
+  ErrorState,
+  useToast,
+  ConfirmModal,
+} from '../../components/ui';
 import { formatDate } from '../../lib/utils';
 import { AlertTriangle } from 'lucide-react';
 
 export default function IntakeAdmin() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { showToast, toastEl } = useToast();
 
   useEffect(() => {
     (async () => {
@@ -15,15 +21,27 @@ export default function IntakeAdmin() {
         setItems([...(data || [])].reverse());
       } catch (err) {
         console.error('Failed to load intake submissions:', err);
+      setLoadError('Intake forms load nahi hue.');
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
+  const convertToPatient = async (x) => {
+    try {
+      await api.post('/patients', { name: x.name, phone: x.phone, email: x.email || '', age: x.age || null, gender: x.gender || '', allergies: x.allergies || '', medicalHistory: x.medicalHistory || '', notes: x.chiefComplaint ? `Intake: ${x.chiefComplaint}` : '', status: 'Active' });
+      await api.put(`/intakeSubmissions/${x.id}`, { status: 'Converted to patient' });
+      showToast('Patient record ban gaya');
+      const data = await api.get('/intakeSubmissions');
+      setItems([...(data || [])].reverse());
+    } catch (err) { setLoadError(err.message || 'Convert nahi hua.'); }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader title="Intake Forms" subtitle="Visit se pehle patient ne online jo details bhari hain" />
+      {loadError && <ErrorState message={loadError} onRetry={() => window.location.reload()} retryLabel="Dobara load karo" />}
       {loading ? (
         <div className="py-8 text-center text-muted-foreground">Loading…</div>
       ) : items.length === 0 ? (
@@ -49,10 +67,12 @@ export default function IntakeAdmin() {
               {x.chiefComplaint && <p className="mt-3 text-sm"><strong>Problem:</strong> {x.chiefComplaint}</p>}
               {x.medicalHistory && <p className="mt-2 text-sm"><strong>Medical history:</strong> {x.medicalHistory}</p>}
               {x.email && <p className="mt-2 text-sm text-muted-foreground">{x.email}</p>}
+              {x.status !== 'Converted to patient' && <Button size="sm" className="mt-3" onClick={() => convertToPatient(x)}>Convert to Patient</Button>}
             </Card>
           ))}
         </div>
       )}
+      {toastEl}
     </div>
   );
 }
