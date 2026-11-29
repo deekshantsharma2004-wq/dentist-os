@@ -5,7 +5,7 @@ import { usePageMeta } from '../../lib/seo';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
 
 export default function Contact() {
-  usePageMeta({ title: 'Contact & Directions', description: 'Contact SmileCraft Dental Clinic, 12 MG Road, Bengaluru — call +91 98765 43210 (demo) or send a message. Open Monday–Saturday, 09:00–18:00.', path: '#/contact' });
+  usePageMeta({ title: 'Contact & Directions', description: 'Contact the clinic — call, WhatsApp or send a message. Address, phone numbers and working hours are on this page.', path: '#/contact' });
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
@@ -65,7 +65,7 @@ export default function Contact() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
+    <div className="mx-auto max-w-6xl px-4 py-5 space-y-5">
       <div className="space-y-2">
         <h1 className="text-2xl md:text-3xl font-bold">Contact Us</h1>
         <p className="text-sm text-muted-foreground">

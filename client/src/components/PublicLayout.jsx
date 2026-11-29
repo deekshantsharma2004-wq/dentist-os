@@ -3,6 +3,7 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone, MessageCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { setSiteName, setClinicSchema } from '../lib/seo';
+import { tenantPreset, applyBrandTheme } from '../lib/tenant';
 import ClinicLogo from './ClinicLogo';
 import { OfflineBanner } from './ui';
 
@@ -19,7 +20,9 @@ const nav = [
 
 export default function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [siteSettings, setSiteSettings] = useState(null);
+  // First paint uses the detected tenant's preset (logo/name/theme/phone)
+  // so personalized demos never flash SmileCraft while /settings loads.
+  const [siteSettings, setSiteSettings] = useState(() => tenantPreset());
   const { pathname } = useLocation();
   const onBookPage = pathname.startsWith('/book');
 
@@ -34,11 +37,9 @@ export default function PublicLayout() {
           setSiteName(data.clinicName, data.city);
           setClinicSchema(data);
           // Per-tenant brand theme (CSS variables): Anupama = red logo + pink
-          // family. Other tenants without brandTheme keep the default tokens.
-          const root = document.documentElement;
-          if (data.brandTheme) {
-            for (const [k, v] of Object.entries(data.brandTheme)) root.style.setProperty(`--${k}`, v);
-          }
+          // family. applyBrandTheme clears old vars first, so tenants
+          // without a theme fall back to the default tokens cleanly.
+          applyBrandTheme(data.brandTheme || null);
         }
       })
       .catch(() => {});
@@ -75,11 +76,14 @@ export default function PublicLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur safe-top">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link to="/" className="flex min-h-[44px] items-center gap-2" onClick={closeMenu} aria-label={clinicName}>
+        {/* min-h (not fixed h-16): a long clinic name must never clip the
+            header on laptop widths. Logo can shrink/truncate; nav moves to
+            the hamburger below lg so 6 links + Book Now never squeeze. */}
+        <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-2 px-4 py-1.5">
+          <Link to="/" className="flex min-h-[44px] min-w-0 items-center gap-2" onClick={closeMenu} aria-label={clinicName}>
             <ClinicLogo settings={siteSettings} />
           </Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {visibleNav.map((n) => (
               <NavLink
                 key={n.to}
@@ -93,16 +97,16 @@ export default function PublicLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Link
               to="/book"
-              className="flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              className="flex min-h-[44px] items-center whitespace-nowrap rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Book Now
             </Link>
             <button
               type="button"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-input hover:bg-muted md:hidden"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-input hover:bg-muted lg:hidden"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
@@ -112,7 +116,7 @@ export default function PublicLayout() {
           </div>
         </div>
         {menuOpen && (
-          <nav className="border-t bg-card px-4 py-2 md:hidden" aria-label="Mobile">
+          <nav className="border-t bg-card px-4 py-2 lg:hidden" aria-label="Mobile">
             <ul className="divide-y divide-border/60">
               {visibleNav.map((n) => (
                 <li key={n.to}>
@@ -176,61 +180,57 @@ export default function PublicLayout() {
         </div>
       )}
 
+      {/* Compact footer (UX fix 2026-11-30): one contact block + inline
+          link rows instead of three tall 44px-link columns. */}
       <footer className="border-t bg-card safe-bottom pb-24 md:pb-0">
-        <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 md:gap-6 md:py-8 md:grid-cols-3">
-          <div>
-            <ClinicLogo settings={siteSettings} compact />
-            <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {clinicAddress}
-            </p>
-            {(Array.isArray(siteSettings?.phones) && siteSettings.phones.length ? siteSettings.phones : [clinicPhone]).map((p) => (
-              <a key={p} href={'tel:+' + String(p).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91')} className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-                <Phone className="h-4 w-4" /> {p}
-              </a>
-            ))}
-            {waHref && (
-              <a href={waHref} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-                <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
-              </a>
-            )}
-            {clinicEmail && (
-              <a href={`mailto:${clinicEmail}`} className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-                <Mail className="h-4 w-4" /> {clinicEmail}
-              </a>
-            )}
-            <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="h-4 w-4" /> {clinicHours}
-            </p>
+        <div className="mx-auto max-w-6xl px-4 py-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="min-w-0">
+              <ClinicLogo settings={siteSettings} compact />
+              <p className="mt-2 flex items-start gap-1.5 text-sm text-muted-foreground">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {clinicAddress}
+              </p>
+              <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                {(Array.isArray(siteSettings?.phones) && siteSettings.phones.length ? siteSettings.phones : [clinicPhone]).map((p) => (
+                  <a key={p} href={'tel:+' + String(p).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91')} className="inline-flex items-center gap-1.5 hover:text-primary">
+                    <Phone className="h-4 w-4" /> {p}
+                  </a>
+                ))}
+                {waHref && (
+                  <a href={waHref} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-primary">
+                    <MessageCircle className="h-4 w-4" /> WhatsApp
+                  </a>
+                )}
+                {clinicEmail && (
+                  <a href={`mailto:${clinicEmail}`} className="inline-flex items-center gap-1.5 hover:text-primary">
+                    <Mail className="h-4 w-4" /> {clinicEmail}
+                  </a>
+                )}
+                <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" /> {clinicHours}</span>
+              </p>
+            </div>
+            <nav className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground md:justify-end" aria-label="Footer">
+              <Link className="hover:text-primary" to="/book">Book Appointment</Link>
+              <Link className="hover:text-primary" to="/services">Services</Link>
+              <Link className="hover:text-primary" to="/team">Our Team</Link>
+              <Link className="hover:text-primary" to="/reviews">Reviews</Link>
+              <Link className="hover:text-primary" to="/blog">Articles</Link>
+              <Link className="hover:text-primary" to="/contact">Contact</Link>
+              <Link className="hover:text-primary" to="/portal">Patient Portal</Link>
+            </nav>
           </div>
-          <div>
-            <p className="font-semibold">Quick Links</p>
-            <ul className="mt-1 grid grid-cols-2 text-sm text-muted-foreground md:grid-cols-1">
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/book">Book Appointment</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/services">Services</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/team">Our Team</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/reviews">Reviews</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/blog">Articles</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/contact">Contact</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/portal">Patient Portal</Link></li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-semibold">Legal</p>
-            <ul className="mt-1 grid grid-cols-2 text-sm text-muted-foreground md:grid-cols-1">
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/privacy">Privacy Notice</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/terms">Terms of Use</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/grievance">Privacy &amp; Grievance</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/data-rights">Data Rights</Link></li>
-              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/cookies">Cookies</Link></li>
-            </ul>
-            <p className="mt-4 text-xs text-muted-foreground">
-              © 2026 {clinicName}. All rights reserved.
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
-            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+            <span>© 2026 {clinicName}. All rights reserved.</span>
+            <span>Demo website — sample clinic data.</span>
+            <span className="flex flex-wrap gap-x-3">
+              <Link className="hover:text-primary" to="/privacy">Privacy Notice</Link>
+              <Link className="hover:text-primary" to="/terms">Terms of Use</Link>
+              <Link className="hover:text-primary" to="/grievance">Privacy &amp; Grievance</Link>
+              <Link className="hover:text-primary" to="/data-rights">Data Rights</Link>
+              <Link className="hover:text-primary" to="/cookies">Cookies</Link>
               <Link className="hover:text-primary" to="/intake">Intake Form</Link>
               <Link className="hover:text-primary" to="/admin-login">Staff Login</Link>
-            </p>
+            </span>
           </div>
         </div>
       </footer>

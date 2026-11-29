@@ -6,26 +6,15 @@
 // (SmileCraft), the clinic that owns the public website.
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
+import { PUBLIC_TENANT_ID as PUBLIC_TENANT } from './tenant';
 
-const LS_KEY = 'dentos-demo-db-v16'; // bumped 2026-11-30: Anupama branded round (logo/theme/content/timings) — old browsers re-seed
+const LS_KEY = 'dentos-demo-db-v17'; // bumped 2026-11-30: UX fix round — 3 seed blog articles published; re-seed also clears any stale tenant-4 settings saved before the branded round
 // The clinic that owns the public website. Default tenant 1 (SmileCraft).
 // Personalized pitch demos: open the demo with ?clinic=<slug> (e.g.
-// ?clinic=anupama) — the public site then serves that tenant and the choice
-// sticks for the tab session. Server mode equivalent: PUBLIC_TENANT_ID env.
-const PUBLIC_TENANT = (() => {
-  try {
-    const slugs = { smilecraft: 1, citydent: 2, whitefield: 3, anupama: 4 };
-    const q = new URLSearchParams(window.location.search).get('clinic');
-    if (q) {
-      const id = slugs[String(q).toLowerCase()] || Number(q);
-      if (id) window.sessionStorage.setItem('dentos-public-tenant', String(id));
-    }
-    const saved = Number(window.sessionStorage.getItem('dentos-public-tenant'));
-    return saved || 1;
-  } catch {
-    return 1;
-  }
-})();
+// ?clinic=anupama) — the public site then serves that tenant. Detection
+// lives in lib/tenant.js (search + hash query, persisted across tabs) so
+// the UI shell and this API shim always agree. Server mode equivalent:
+// PUBLIC_TENANT_ID env.
 
 function clone(o) {
   return JSON.parse(JSON.stringify(o));

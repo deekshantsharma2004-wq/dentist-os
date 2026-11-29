@@ -6,6 +6,7 @@ import { Button, Card, Avatar, Input, Textarea, Badge, LoadingSkeleton } from '.
 import { CheckCircle2, Calendar, Clock, User, UserCheck, Stethoscope, ChevronRight, ChevronLeft } from 'lucide-react';
 import { getServicePhoto } from '../../lib/servicePhotos';
 import { usePageMeta } from '../../lib/seo';
+import { tenantPreset } from '../../lib/tenant';
 import { SafeImg, asset } from '../../lib/motion';
 
 const BOOKING_CONSENT_VERSION = '2026-09-06';
@@ -24,7 +25,7 @@ export default function Book() {
 
   const [step, setStep] = useState(1);
   const [services, setServices] = useState([]);
-  const [clinicName, setClinicName] = useState('SmileCraft Dental Clinic');
+  const [clinicName, setClinicName] = useState(() => tenantPreset()?.clinicName || 'SmileCraft Dental Clinic');
   const [dentists, setDentists] = useState([]);
   const [slots, setSlots] = useState([]);
 
@@ -260,7 +261,7 @@ export default function Book() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-3 py-5 space-y-6 pb-28 sm:px-4 sm:py-8 sm:space-y-8 md:pb-8">
+    <div className="mx-auto max-w-4xl px-3 py-4 space-y-4 pb-28 sm:px-4 sm:py-6 sm:space-y-5 md:pb-8">
       <div className="text-center space-y-2">
         <h1 className="text-2xl md:text-3xl font-bold">Book an Appointment</h1>
         <p className="text-sm text-muted-foreground">
@@ -321,13 +322,18 @@ export default function Book() {
             <p className="text-xs text-muted-foreground">
               Tap to add or remove services — e.g. Cleaning + Filling in a single visit.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2">
+            {/* Compact rows (UX fix 2026-11-30): small thumb + name/price in
+                one row — the old big photo cards forced long scrolling,
+                especially with 17 services on personalized demos. */}
+            <div className="grid gap-2.5 sm:grid-cols-2">
               {services.map((srv, idx) => {
                 const isSelected = selectedServices.some((x) => x.name === srv.name);
                 const photo = getServicePhoto(srv.name);
                 return (
-                  <div
+                  <button
                     key={idx}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedServices((prev) =>
                         prev.some((x) => x.name === srv.name)
@@ -336,37 +342,34 @@ export default function Book() {
                       );
                       setStepError('');
                     }}
-                    className={`cursor-pointer overflow-hidden rounded-lg border transition-all hover:border-primary/50 ${
+                    className={`flex min-h-[64px] w-full items-center gap-3 rounded-lg border p-2 text-left transition-all hover:border-primary/50 ${
                       isSelected ? 'ring-2 ring-primary border-primary bg-primary/5' : 'bg-card'
                     }`}
                   >
-                    <div className="relative">
+                    <span className="relative shrink-0">
                       <SafeImg
                         src={asset(photo.src)}
                         alt={photo.alt}
-                        className="aspect-[16/9] w-full object-cover"
-                        width="800" height="450"
+                        className="h-12 w-16 rounded-md object-cover"
+                        width="128" height="96"
                       />
-                      <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
-                      {isSelected && (
-                        <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                          <CheckCircle2 className="h-4 w-4" />
-                        </span>
-                      )}
-                    </div>
-                    <div className="p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-bold text-base leading-snug">{srv.name}</h3>
-                        <span className="font-semibold text-sm text-primary shrink-0">{formatServicePrice(srv.price)}</span>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{srv.desc}</p>
-                      {srv.duration && (
-                        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-                          <Clock className="h-3 w-3 text-primary" /> {srv.duration}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                      <span className="absolute bottom-0.5 left-0.5 rounded-full bg-black/55 px-1 py-px text-[7px] font-bold text-white">DEMO</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-sm leading-snug">{srv.name}</span>
+                      <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-semibold text-primary">{formatServicePrice(srv.price)}</span>
+                        {srv.duration && (
+                          <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3 text-primary" /> {srv.duration}</span>
+                        )}
+                      </span>
+                    </span>
+                    {isSelected && (
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                    )}
+                  </button>
                 );
               })}
             </div>
@@ -387,53 +390,56 @@ export default function Book() {
 
         {/* STEP 1 (continued): DENTIST — optional, No Preference pre-selected */}
         {step === 1 && (
-          <div className="mt-8 space-y-4 border-t border-border/60 pt-6">
+          <div className="mt-6 space-y-3 border-t border-border/60 pt-5">
             <h2 className="text-lg font-bold">Choose a Dentist <span className="text-sm font-medium text-muted-foreground">(optional)</span></h2>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
               {/* No Preference Option */}
-              <div
+              <button
+                type="button"
+                aria-pressed={dentistChoiceMade && selectedDentist === null}
                 onClick={() => {
                   setSelectedDentist(null);
                   setDentistChoiceMade(true);
                   setStepError('');
                 }}
-                className={`cursor-pointer rounded-lg border p-4 flex items-center gap-4 transition-all hover:border-primary/50 ${
+                className={`flex min-h-[56px] w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-all hover:border-primary/50 ${
                   dentistChoiceMade && selectedDentist === null
                     ? 'ring-2 ring-primary border-primary bg-primary/5'
                     : 'bg-card'
                 }`}
               >
-                <div className="h-12 w-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground shrink-0">
-                  <UserCheck className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base">No Preference</h3>
-                  <p className="text-xs text-muted-foreground">Any available doctor for your slot</p>
-                </div>
-              </div>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <UserCheck className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate font-bold text-sm">No Preference</span>
+                  <span className="block text-xs text-muted-foreground">Any available doctor for your slot</span>
+                </span>
+              </button>
 
               {/* Dentist Cards */}
               {dentists.map((d) => {
                 const isSelected = selectedDentist?.id === d.id;
                 return (
-                  <div
+                  <button
                     key={d.id}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => {
                       setSelectedDentist(d);
                       setDentistChoiceMade(true);
                       setStepError('');
                     }}
-                    className={`cursor-pointer rounded-lg border p-4 flex items-center gap-4 transition-all hover:border-primary/50 ${
+                    className={`flex min-h-[56px] w-full items-center gap-3 rounded-lg border p-2.5 text-left transition-all hover:border-primary/50 ${
                       isSelected ? 'ring-2 ring-primary border-primary bg-primary/5' : 'bg-card'
                     }`}
                   >
-                    <Avatar name={d.name} className="h-12 w-12 text-base shrink-0" />
-                    <div>
-                      <h3 className="font-bold text-base">{d.name}</h3>
-                      <p className="text-xs text-primary font-medium">{d.specialty}</p>
-                      <p className="text-xs text-muted-foreground">{d.days}</p>
-                    </div>
-                  </div>
+                    <Avatar name={d.name} className="h-10 w-10 shrink-0 text-sm" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold text-sm">{d.name}</span>
+                      <span className="block truncate text-xs text-primary font-medium">{d.specialty}{d.days ? ` · ${d.days}` : ''}</span>
+                    </span>
+                  </button>
                 );
               })}
             </div>

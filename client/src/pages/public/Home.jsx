@@ -6,6 +6,7 @@ import { Button, Card, Avatar, StarRating } from '../../components/ui';
 import { Reveal, CountUp, SafeImg, asset } from '../../lib/motion';
 import { getServicePhoto } from '../../lib/servicePhotos';
 import { usePageMeta } from '../../lib/seo';
+import { tenantPreset } from '../../lib/tenant';
 import { Smile, ShieldCheck, Sparkles, Calendar, ArrowRight, HeartPulse, Stethoscope, ClipboardCheck, MessageCircle, ChevronDown, Clock, IndianRupee } from 'lucide-react';
 
 const DEMO_PHOTOS = {
@@ -30,7 +31,7 @@ const FAQS = [
 export default function Home() {
   usePageMeta({ title: 'Dental Care in Bengaluru', description: 'SmileCraft Dental Clinic, Bengaluru — dental treatments with upfront pricing and easy online booking. Demo clinic website powered by Dentist OS.', path: '' });
   const navigate = useNavigate();
-  const [settings, setSettings] = useState(null);
+  const [settings, setSettings] = useState(() => tenantPreset());
   const [reviews, setReviews] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -100,9 +101,9 @@ export default function Home() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-3 md:py-6 space-y-6 md:space-y-10">
+    <div className="mx-auto max-w-6xl px-4 py-3 md:py-5 space-y-5 md:space-y-8">
       {/* Hero — real licensed stock photo, clearly a demo clinic */}
-      <section className="hero-glow relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-5 sm:px-6 md:py-10">
+      <section className="hero-glow relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-4 sm:px-6 md:py-8">
         <div className="mx-auto grid max-w-6xl items-center gap-6 md:gap-8 md:grid-cols-2">
           <Reveal className="space-y-4 text-center md:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
@@ -125,12 +126,12 @@ export default function Home() {
             </div>
           </Reveal>
 
-          <Reveal delay={120} className="relative mx-auto w-full max-w-md">
+          <Reveal delay={120} className="relative mx-auto w-full max-w-sm md:max-w-md">
             <div className="img-zoom rounded-3xl shadow-xl ring-1 ring-border/60">
               <SafeImg
                 src={asset(DEMO_PHOTOS.hero)}
                 alt="Dentist treating a patient in a modern dental clinic (demo stock photo)"
-                className="aspect-[4/3] w-full object-cover"
+                className="aspect-[16/10] w-full object-cover"
                 width="1200" height="900"
               />
             </div>
@@ -188,7 +189,7 @@ export default function Home() {
                     <SafeImg
                       src={photo.src}
                       alt={photo.alt}
-                      className="aspect-[16/10] w-full object-cover"
+                      className="h-32 w-full object-cover sm:h-36"
                       width="800" height="500"
                     />
                     <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
@@ -232,7 +233,7 @@ export default function Home() {
           {gallery.map((g, i) => (
             <Reveal key={g.label} delay={i * 80}>
               <figure className="img-zoom relative rounded-2xl shadow-md ring-1 ring-border/60">
-                <SafeImg src={asset(g.src)} alt={g.alt} className="aspect-[4/3] w-full object-cover" width="1200" height="900" />
+                <SafeImg src={asset(g.src)} alt={g.alt} className="aspect-[16/10] w-full object-cover" width="1200" height="900" />
                 <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-3 pt-8 text-sm font-semibold text-white">
                   {g.label} <span className="ml-1 rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold">DEMO</span>
                 </figcaption>
@@ -256,7 +257,7 @@ export default function Home() {
               <SafeImg
                 src={asset(DEMO_PHOTOS.female)}
                 alt="Dentist in protective gear ready for treatment (demo stock photo)"
-                className="aspect-[4/3] w-full object-cover"
+                className="aspect-[16/10] w-full object-cover"
                 width="1200" height="900"
               />
               <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>

@@ -33,12 +33,12 @@ export default function Services() {
   }, []);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 space-y-6">
+    <div className="mx-auto max-w-6xl px-4 py-4 space-y-5">
       <Reveal className="img-zoom relative rounded-3xl shadow-md ring-1 ring-border/60">
         <SafeImg
           src={asset('assets/demo/checkup.jpg')}
           alt="Dentist performing a check-up in a modern clinic (demo stock photo)"
-          className="h-40 w-full object-cover object-center md:h-56"
+          className="h-32 w-full object-cover object-center md:h-44"
           width="1200" height="900"
         />
         <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>
@@ -70,7 +70,7 @@ export default function Services() {
                   <SafeImg
                     src={photo.src}
                     alt={photo.alt}
-                    className="aspect-[16/10] w-full object-cover"
+                    className="h-32 w-full object-cover sm:h-36"
                     width="800" height="500"
                   />
                   <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>

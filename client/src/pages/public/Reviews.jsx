@@ -3,13 +3,14 @@ import { api } from '../../lib/api';
 import { formatDate } from '../../lib/utils';
 import { Button, Card, Avatar, StarRating, Modal, Input, Textarea, LoadingSkeleton, EmptyState } from '../../components/ui';
 import { usePageMeta } from '../../lib/seo';
+import { tenantPreset } from '../../lib/tenant';
 
 export default function Reviews() {
   usePageMeta({ title: 'Patient Reviews', description: 'Patient reviews for SmileCraft Dental Clinic, Bengaluru — published after moderation. Demo data shown.', path: '#/reviews' });
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showTestimonials, setShowTestimonials] = useState(true);
-  const [clinicName, setClinicName] = useState('SmileCraft Dental Clinic');
+  const [clinicName, setClinicName] = useState(() => tenantPreset()?.clinicName || 'SmileCraft Dental Clinic');
   const [googleReviewsUrl, setGoogleReviewsUrl] = useState('');
   const [openModal, setOpenModal] = useState(false);
 

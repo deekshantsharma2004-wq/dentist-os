@@ -35,23 +35,23 @@ export default function ClinicLogo({ settings, compact = false }) {
   const name = settings?.clinicName || 'SmileCraft Dental Clinic';
   if (settings?.logoIcon === 'tooth-profile') {
     return (
-      <span className="flex items-center gap-2.5">
+      <span className="flex min-w-0 items-center gap-2.5">
         <ToothProfileIcon className={compact ? 'h-8 w-8 shrink-0' : 'h-10 w-10 shrink-0'} />
-        <span className="flex flex-col leading-tight">
-          <span className="text-base font-bold text-primary sm:text-lg">{settings.logoText1 || name}</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-base font-bold text-primary sm:text-lg">{settings.logoText1 || name}</span>
           {settings.logoText2 && (
-            <span className="text-[11px] font-medium tracking-wide text-muted-foreground">{settings.logoText2}</span>
+            <span className="truncate text-[11px] font-medium tracking-wide text-muted-foreground">{settings.logoText2}</span>
           )}
         </span>
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-2">
-      <span className="rounded-full bg-primary/10 p-2">
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="shrink-0 rounded-full bg-primary/10 p-2">
         <HeartPulse className="h-5 w-5 text-primary" />
       </span>
-      <span className="text-base font-bold sm:text-lg">{name}</span>
+      <span className="truncate text-base font-bold sm:text-lg">{name}</span>
     </span>
   );
 }
