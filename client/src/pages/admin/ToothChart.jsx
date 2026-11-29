@@ -14,6 +14,9 @@ import {
 export default function ToothChart() {
   const [toothMap, setToothMap] = useState({});
   const [loading, setLoading] = useState(true);
+  const [patients, setPatients] = useState([]);
+  const [patientId, setPatientId] = useState('');
+  const [error, setError] = useState('');
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -36,10 +39,12 @@ export default function ToothChart() {
     { state: 'extracted', label: 'Extracted', class: 'bg-red-200 text-red-900 line-through opacity-60' }
   ];
 
-  const fetchChart = async () => {
+  const fetchChart = async (pid) => {
+    if (!pid) { setToothMap({}); setLoading(false); return; }
     try {
       setLoading(true);
-      const res = await api.get('/tooth-chart');
+      setError('');
+      const res = await api.get(`/tooth-chart?patientId=${pid}`);
       const map = {};
       if (Array.isArray(res)) {
         res.forEach((item) => {
@@ -48,15 +53,26 @@ export default function ToothChart() {
       }
       setToothMap(map);
     } catch (err) {
-      console.error('Failed to load tooth chart:', err);
+      setError(err.message || 'Could not load the tooth chart.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchChart();
+    api.get('/patients')
+      .then((data) => {
+        const list = data || [];
+        setPatients(list);
+        if (list.length) setPatientId(String(list[0].id));
+        else setLoading(false);
+      })
+      .catch((err) => { setError(err.message || 'Could not load patients.'); setLoading(false); });
   }, []);
+
+  useEffect(() => {
+    if (patientId) fetchChart(patientId);
+  }, [patientId]);
 
   const handleToothClick = (tooth) => {
     setSelectedTooth(tooth);
@@ -67,7 +83,7 @@ export default function ToothChart() {
   const updateState = async (stateToSave) => {
     if (!selectedTooth) return;
     try {
-      const updatedList = await api.put(`/tooth-chart/${selectedTooth}`, { state: stateToSave });
+      const updatedList = await api.put(`/tooth-chart/${selectedTooth}`, { state: stateToSave, patientId: Number(patientId) });
       const map = {};
       if (Array.isArray(updatedList)) {
         updatedList.forEach((item) => {
@@ -79,7 +95,8 @@ export default function ToothChart() {
       setToothMap(map);
       setModalOpen(false);
     } catch (err) {
-      console.error('Failed to update tooth state:', err);
+      setError(err.message || 'Could not save the tooth state.');
+      setModalOpen(false);
     }
   };
 
@@ -106,8 +123,25 @@ export default function ToothChart() {
     <div className="space-y-6">
       <PageHeader
         title="Tooth Chart"
-        subtitle="Click a tooth to record its condition"
+        subtitle="Per-patient chart — pick a patient, then click a tooth to record its condition"
       />
+
+      <Card className="p-4">
+        <label className="mb-1 block text-sm font-medium">Patient</label>
+        <Select value={patientId} onChange={(e) => setPatientId(e.target.value)}>
+          <option value="">Select a patient…</option>
+          {patients.map((pt) => (
+            <option key={pt.id} value={pt.id}>{pt.name} — {pt.phone}</option>
+          ))}
+        </Select>
+        {patients.length === 0 && (
+          <p className="mt-2 text-sm text-muted-foreground">No patients yet — add a patient first, then record their chart here.</p>
+        )}
+      </Card>
+
+      {error && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>
+      )}
 
       {/* Legend Card */}
       <Card className="p-4">

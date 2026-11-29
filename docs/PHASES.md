@@ -44,6 +44,7 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Admin spot-checks: Tooth Chart (16 → Root Canal, color persists), AI Assistant (Today's schedule reply, IST), Settings (all sections render)
 - ✅ QR generation spot-check (New QR → label + URL → Generate → scannable image renders, persists)
 - ✅ (29 Nov 2026) Seed dates refreshed (+84 days → Nov 2026, dashboard today/revenue non-zero) + LS key bumped to v4; demo passwords removed from README/AGENTS (demo-only warning + set-admin-password path). Log: `~/workspace/dentist-os-work/research/24-seed-password-fix-2026-11-29.md`
+- ✅ (30 Nov 2026) Remaining-fixes round (research/42): full role matrix (server+demo+client route guards), per-patient tooth chart, server invoice numbering + GST fields, admin double-booking/past-date checks, 12h session expiry (demo too), fresh relative seed dates, soft-delete + audit log (who changed what), CSV export (patients/invoices), integrations test-connection (honest config check, secrets masked), settings version check. Builds PASS, server smoke 29/29 PASS (temp DB). Still open: secrets at-rest encryption/Postgres (Phase 9), demo password rotation, real WhatsApp/OTP/Razorpay live tests (founder connects accounts), iPhone render.
 - ⬜ Real-device test of booking wizard (native date picker)
 
 ## Phase 9 — Production deployment ⬜

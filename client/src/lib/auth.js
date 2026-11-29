@@ -1,17 +1,27 @@
 // Shared session helpers (used by admin auth, api shim, and server client).
 const KEY = 'dentos-session-v1';
 
+// Session expiry (audit A8): sessions live 12 hours (matches the server TTL).
+// getSession() returns null once expired, so every guard bounces to login.
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
 export function getSession() {
   try {
-    return JSON.parse(localStorage.getItem(KEY));
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.expiresAt && Date.now() > s.expiresAt) {
+      localStorage.removeItem(KEY);
+      return null;
+    }
+    return s;
   } catch (e) {
     return null;
   }
 }
 
 export function setSession(session) {
-  localStorage.setItem(KEY, JSON.stringify(session));
-  return session;
+  const withExpiry = { ...session, expiresAt: session.expiresAt || Date.now() + SESSION_TTL_MS };
+  localStorage.setItem(KEY, JSON.stringify(withExpiry));
+  return withExpiry;
 }
 
 export function updateSession(patch) {

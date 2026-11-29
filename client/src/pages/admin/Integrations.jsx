@@ -98,6 +98,8 @@ export default function Integrations() {
   const [modal, setModal] = useState(null); // connector def
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(null); // connector key being tested
+  const [testResult, setTestResult] = useState({}); // key -> { ok, message }
   const [msg, setMsg] = useState(null); // success banner
   const [error, setError] = useState(null);
 
@@ -155,6 +157,18 @@ export default function Integrations() {
       setError(e.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const testConnection = async (def) => {
+    setTesting(def.key);
+    try {
+      const res = await api.post('/integrations/test', { tenantId: activeClinicId, key: def.key });
+      setTestResult((prev) => ({ ...prev, [def.key]: res }));
+    } catch (e) {
+      setTestResult((prev) => ({ ...prev, [def.key]: { ok: false, message: e.message } }));
+    } finally {
+      setTesting(null);
     }
   };
 
@@ -255,16 +269,28 @@ export default function Integrations() {
                 </div>
                 <p className="mt-3 font-semibold">{def.name}</p>
                 <p className="mt-1 flex-1 text-sm text-muted-foreground">{def.description}</p>
-                <div className="mt-4 flex items-center justify-between">
+                <div className="mt-4 flex items-center justify-between gap-2">
                   {conf && conf.config && conf.config.phoneNumber ? (
                     <span className="text-xs text-muted-foreground">{conf.config.phoneNumber}</span>
                   ) : (
                     <span />
                   )}
-                  <Button size="sm" onClick={() => openModal(def)}>
-                    {conf ? 'Manage' : 'Connect'}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {conf && (
+                      <Button size="sm" variant="outline" onClick={() => testConnection(def)} disabled={testing === def.key}>
+                        {testing === def.key ? 'Checking…' : 'Test'}
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={() => openModal(def)}>
+                      {conf ? 'Manage' : 'Connect'}
+                    </Button>
+                  </div>
                 </div>
+                {testResult[def.key] && (
+                  <p className={`mt-2 rounded-md p-2 text-xs ${testResult[def.key].ok ? 'bg-muted text-muted-foreground' : 'bg-destructive/10 text-destructive'}`}>
+                    {testResult[def.key].message}
+                  </p>
+                )}
               </CardContent>
             </Card>
           );

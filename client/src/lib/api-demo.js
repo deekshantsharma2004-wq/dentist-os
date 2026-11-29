@@ -7,24 +7,50 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v12'; // bumped 2026-11-30: blocker-fix round (Consultation service seed, honest social statuses) — old browsers re-seed
+const LS_KEY = 'dentos-demo-db-v13'; // bumped 2026-11-30: remaining-fixes round (role matrix, soft-delete, per-patient tooth chart, fresh seed dates) — old browsers re-seed
 const PUBLIC_TENANT = 1; // the clinic that owns the public website
 
 function clone(o) {
   return JSON.parse(JSON.stringify(o));
 }
 
+// Fresh-seed date shifting (audit D1): seed dates are anchored to the seed
+// authoring date; on a fresh seed shift every date by (today - anchor) so the
+// demo dashboard never looks stale. Existing localStorage data is untouched.
+const SEED_ANCHOR = '2026-11-29';
+function freshSeed() {
+  const data = clone(dbSeed);
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const today = fmt.format(new Date());
+  const delta = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(SEED_ANCHOR + 'T00:00:00Z')) / 86400000);
+  if (!delta) return data;
+  const shiftDate = (d) => new Date(Date.parse(d + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10);
+  const walk = (v, key) => {
+    if (typeof v === 'string') {
+      if (/^(dob|dateOfBirth)$/i.test(key || '')) return v;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return shiftDate(v);
+      const m = v.match(/^(\d{4}-\d{2}-\d{2})(T.*)$/);
+      if (m) return shiftDate(m[1]) + m[2];
+      return v;
+    }
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === 'object') { Object.keys(v).forEach((k) => { v[k] = walk(v[k], k); }); return v; }
+    return v;
+  };
+  return walk(data, '');
+}
+
 let db;
 try {
   const raw = localStorage.getItem(LS_KEY);
-  db = raw ? JSON.parse(raw) : clone(dbSeed);
+  db = raw ? JSON.parse(raw) : freshSeed();
   db.legalRequests = db.legalRequests || [];
   db.securityIncidents = db.securityIncidents || [];
   db.botDrafts = db.botDrafts || [];
   db.botLogs = db.botLogs || [];
   db.automations = (db.automations || []).filter((r) => !/discount|coupon|offer|%\s*off/i.test(`${r.name || ''} ${r.trigger || ''} ${r.action || ''}`));
 } catch (e) {
-  db = clone(dbSeed);
+  db = freshSeed();
   db.legalRequests = [];
   db.securityIncidents = [];
   db.botDrafts = [];
@@ -40,7 +66,7 @@ function persist() {
 }
 
 function resetDemo() {
-  db = clone(dbSeed);
+  db = freshSeed();
   persist();
 }
 
@@ -124,6 +150,15 @@ function statusGuardError(table, existing, body, role) {
       return err(403, 'New reviews start as pending. Only a clinic admin can publish reviews.');
     }
   }
+  if (table === 'appointments' && existing && changed) {
+    const terminal = ['completed', 'cancelled', 'no-show', 'no show'];
+    if (terminal.includes(cur.toLowerCase()) && next.toLowerCase() === 'scheduled') {
+      return err(400, 'A finished appointment cannot be moved back to Scheduled. Create a new appointment instead.');
+    }
+  }
+  if (table === 'invoices' && existing && changed && cur.toLowerCase() === 'paid' && next.toLowerCase() !== 'paid') {
+    return err(400, 'A paid invoice cannot be moved back to unpaid.');
+  }
   if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
     return err(400, 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.');
   }
@@ -178,12 +213,122 @@ const TABLES = [
   'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
   'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
   'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks',
-  'blogPosts'
+  'blogPosts', 'auditLogs'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old localStorage db
 const SUPER_TABLES = new Set(['tenants', 'staff']);
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']); // readable without a session
+
+// ---- Role matrix (audit S3, 2026-11-30) — mirrors server/api.js ----
+const TABLE_ACCESS = {
+  patients:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  dentists:          { read: ['admin', 'front', 'dentist'], write: ['admin'], del: ['admin'] },
+  appointments:      { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  treatmentPlans:    { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  invoices:          { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  leads:             { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  reviews:           { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  tasks:             { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  inventory:         { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  automations:       { read: ['admin'], write: ['admin'], del: ['admin'] },
+  recall:            { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  socialPosts:       { read: ['admin'], write: ['admin'], del: ['admin'] },
+  whatsappChats:     { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  qrCodes:           { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  labCases:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  prescriptions:     { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  clinicalNotes:     { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  consents:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  estimates:         { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  expenses:          { read: ['admin'], write: ['admin'], del: ['admin'] },
+  waitlist:          { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  waitlistOffers:    { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  intakeSubmissions: { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  missedCalls:       { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  paymentLinks:      { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  blogPosts:         { read: ['admin', 'dentist'], write: ['admin'], del: ['admin'] },
+  auditLogs:         { read: ['admin'], write: [], del: [] }
+};
+function roleAllowed(table, action, role) {
+  if (role === 'super') return true;
+  const a = TABLE_ACCESS[table];
+  if (!a) return true;
+  return (a[action] || []).includes(role);
+}
+function roleGate(table, action, role) {
+  if (!roleAllowed(table, action, role)) throw err(403, 'Your role does not have access to this section. Ask the clinic admin.');
+}
+
+const SOFT_DELETE_TABLES = new Set(['patients', 'appointments', 'invoices', 'prescriptions', 'consents', 'estimates', 'treatmentPlans', 'clinicalNotes', 'expenses', 'leads']);
+const isDeleted = (x) => !!(x && x.deletedAt);
+
+function logAudit(action, table, recordId, summary) {
+  try {
+    const s = session();
+    db.auditLogs = db.auditLogs || [];
+    db.auditLogs.push({
+      id: nextId(),
+      tenantId: (s && s.staff && s.staff.role !== 'super' ? s.staff.tenantId : (s && s.viewTenantId) || PUBLIC_TENANT),
+      actorId: s && s.staff ? s.staff.id : null,
+      actorName: s && s.staff ? s.staff.name : 'system',
+      actorRole: s && s.staff ? s.staff.role : 'system',
+      action, table, recordId: recordId === undefined ? null : recordId,
+      summary: String(summary || '').slice(0, 200),
+      at: new Date().toISOString()
+    });
+    if (db.auditLogs.length > 2000) db.auditLogs.splice(0, db.auditLogs.length - 2000);
+  } catch (_) { /* audit must never break the main action */ }
+}
+
+// Admin appointment guard (audit A6) — mirrors server appointmentCheck().
+function appointmentCheck(body, excludeId, tenantId) {
+  const date = body.date; const time = body.time;
+  if (date !== undefined) {
+    if (!isIsoDate(date)) throw err(400, 'Invalid date. Use YYYY-MM-DD.');
+    if (date < todayISO()) throw err(400, 'Appointment date is in the past.');
+  }
+  if (date && time) {
+    const conflict = sc(db.appointments, tenantId).some((a) =>
+      String(a.id) !== String(excludeId)
+      && !isDeleted(a)
+      && a.date === date && a.time === time
+      && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())
+      && (a.dentistId == null || body.dentistId == null || String(a.dentistId) === String(body.dentistId)));
+    if (conflict) throw err(409, 'That dentist already has an appointment at this date and time.');
+  }
+}
+
+// Sequential invoice numbering + GST (audit A5) — mirrors server.
+function nextInvoiceNumber(tenantId) {
+  const settings = tenantSettings(tenantId);
+  const prefix = String((settings.billingProfile && settings.billingProfile.invoicePrefix) || 'INV').toUpperCase();
+  db.invoiceCounters = db.invoiceCounters || {};
+  const key = String(tenantId || PUBLIC_TENANT);
+  const existingMax = sc(db.invoices, tenantId).reduce((m, inv) => {
+    const mm = String(inv.number || '').match(/-(\d+)$/);
+    return mm ? Math.max(m, parseInt(mm[1], 10)) : m;
+  }, 0);
+  const next = Math.max(db.invoiceCounters[key] || 0, existingMax) + 1;
+  db.invoiceCounters[key] = next;
+  return `${prefix}-${todayISO().slice(0, 4)}-${String(next).padStart(3, '0')}`;
+}
+
+function applyInvoiceTax(body, tenantId, existing) {
+  const settings = tenantSettings(tenantId);
+  const amount = body.amount !== undefined ? Number(body.amount) : (existing ? Number(existing.amount) : undefined);
+  if (amount === undefined) return;
+  if (!Number.isFinite(amount) || amount < 0) throw err(400, 'Invalid invoice amount.');
+  let rate = body.taxRate !== undefined ? Number(body.taxRate)
+    : (existing && existing.taxRate !== undefined ? Number(existing.taxRate)
+    : Number((settings.billingProfile && settings.billingProfile.defaultTaxRate) || 0));
+  if (!Number.isFinite(rate) || rate < 0 || rate > 28) throw err(400, 'GST rate must be between 0 and 28.');
+  body.amount = amount;
+  body.taxRate = rate;
+  body.taxAmount = Math.round(amount * rate) / 100;
+  body.totalAmount = Math.round((amount + body.taxAmount) * 100) / 100;
+  if (settings.billingProfile && settings.billingProfile.gstin) body.gstin = settings.billingProfile.gstin;
+}
 
 function tenantSettings(t) {
   const tn = (db.tenants || []).find((x) => String(x.id) === String(t));
@@ -370,6 +515,7 @@ function session() {
 function staff() {
   const s = session();
   if (!s || !s.staff) throw err(401, 'Please sign in.');
+  if (s.expiresAt && Date.now() > s.expiresAt) throw err(401, 'Session expired. Please sign in again.');
   return s;
 }
 
@@ -387,10 +533,10 @@ function tid() {
   return s.staff.tenantId || PUBLIC_TENANT;
 }
 
-function sc(arr, t) {
+function sc(arr, t, includeDeleted = false) {
   const active = t === undefined ? tid() : t;
-  if (active === null) return arr;
-  return arr.filter((x) => String(x.tenantId || PUBLIC_TENANT) === String(active));
+  const scoped = active === null ? arr : arr.filter((x) => String(x.tenantId || PUBLIC_TENANT) === String(active));
+  return includeDeleted ? scoped : scoped.filter((x) => !x.deletedAt);
 }
 
 function stripSecrets(user) {
@@ -406,7 +552,7 @@ function login(body) {
   if (!user || !password || user.password !== password) throw err(401, 'Invalid email or password.');
   const tenant = db.tenants.find((t) => t.id === user.tenantId) || null;
   // Demo mode never forces a password change (one-click demo); server mode does.
-  return { staff: stripSecrets(user), tenant, mustChangePassword: false };
+  return { staff: stripSecrets(user), tenant, mustChangePassword: false, expiresAt: Date.now() + 12 * 60 * 60 * 1000 };
 }
 
 function changePassword(body) {
@@ -529,6 +675,10 @@ function createBooking(body) {
   }
   if (!isIsoDate(date)) throw err(400, 'Invalid date format. Use YYYY-MM-DD.');
   if (date < todayISO()) throw err(400, 'Please pick today or a future date.');
+  if (date === todayISO()) {
+    const nowTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    if (String(time) <= nowTime) throw err(400, 'That time has already passed today. Please pick a later slot.');
+  }
   if (isClinicClosedOn(tenantSettings(PUBLIC_TENANT), date)) throw err(400, 'The clinic is closed on that day. Please pick another date.');
   if (!generateSlots(tenantSettings(PUBLIC_TENANT), date).includes(time)) throw err(400, 'Invalid time slot.');
   const normalizedPhone = normalizePhone(phone);
@@ -554,7 +704,12 @@ function createBooking(body) {
   }
   const appt = {
     id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient.id, dentistId: dentist ? dentist.id : null,
-    date, time, type: 'checkup', procedure: String(service).slice(0, 120), fee: 0, status: 'Scheduled'
+    date, time, type: 'checkup', procedure: String(service).slice(0, 120),
+    fee: String(service).split(' + ').reduce((sum, nm) => {
+      const sv = (tenantSettings(PUBLIC_TENANT).services || []).find((x) => x.name === nm.trim());
+      return sum + (sv ? Number(sv.price) || 0 : 0);
+    }, 0),
+    status: 'Scheduled'
   };
   db.appointments.push(appt);
   db.consentLogs = db.consentLogs || [];
@@ -737,6 +892,51 @@ function validateBlogPost(clean, existingId) {
   return null;
 }
 
+const SECRET_KEY_RE = /key|token|secret|password|pass/i;
+const SECRET_MASK = '••••••••';
+function maskIntegrations(integrations) {
+  const out = {};
+  Object.entries(integrations || {}).forEach(([k, v]) => {
+    out[k] = {
+      ...v,
+      config: Object.fromEntries(Object.entries(v.config || {}).map(([ck, cv]) => [
+        ck, SECRET_KEY_RE.test(ck) && cv ? SECRET_MASK : cv
+      ]))
+    };
+  });
+  return out;
+}
+
+// Test-connection (audit A9) — mirrors server: config-completeness only,
+// never contacts any external service, never sends anything.
+const INTEGRATION_REQUIRED = {
+  whatsapp: ['phoneNumberId', 'apiKey'],
+  sms: ['senderId', 'authKey', 'templateId'],
+  razorpay: ['keyId', 'keySecret'],
+  calendar: ['calendarId', 'serviceEmail'],
+  email: ['smtpHost', 'username', 'password'],
+  reviews: ['placeId']
+};
+function integrationsTest(body) {
+  const st = staff();
+  if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
+  const { key, tenantId } = body || {};
+  if (!key || !INTEGRATION_REQUIRED[key]) throw err(400, 'Unknown connector.');
+  const targetId = tenantId !== undefined ? tenantId : tid();
+  if (targetId === null) throw err(400, 'Pick a clinic first.');
+  if (st.staff.role !== 'super' && String(st.staff.tenantId) !== String(targetId)) {
+    throw err(403, 'You can only test connectors for your own clinic.');
+  }
+  const tn = db.tenants.find((x) => String(x.id) === String(targetId));
+  if (!tn) throw err(404, 'Clinic not found.');
+  const cfg = (tn.integrations && tn.integrations[key] && tn.integrations[key].config) || {};
+  const missing = INTEGRATION_REQUIRED[key].filter((f) => !cfg[f]);
+  if (missing.length) {
+    return { ok: false, status: 'not_configured', missing, message: `Not configured — missing: ${missing.join(', ')}. Nothing was sent.` };
+  }
+  return { ok: true, status: 'configured_not_live_tested', missing: [], message: 'All required fields are saved. Live connection test runs from the production server after the clinic connects its real account — no message was sent by this check.' };
+}
+
 function routeGet(path) {
   const [p, q] = path.split('?');
   const params = new URLSearchParams(q || '');
@@ -752,7 +952,8 @@ function routeGet(path) {
     return clone(getDashboard());
   }
   if (p === '/audit') {
-    staff();
+    const st = staff();
+    if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
     return clone(getAudit(tid()));
   }
   if (p === '/bot/drafts') {
@@ -768,6 +969,7 @@ function routeGet(path) {
   }
   if (p === '/integrations') {
     const st = staff();
+    if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
     const t = tid();
     if (t === null) {
       // Super admin viewing "all clinics" → return every clinic's connector config
@@ -775,13 +977,13 @@ function routeGet(path) {
         db.tenants.map((tn) => ({
           id: tn.id,
           name: tn.name,
-          integrations: tn.integrations || {}
+          integrations: maskIntegrations(tn.integrations)
         }))
       );
     }
     const tn = db.tenants.find((x) => String(x.id) === String(t));
     if (!tn) throw err(404, 'Clinic not found.');
-    return clone({ id: tn.id, name: tn.name, integrations: tn.integrations || {} });
+    return clone({ id: tn.id, name: tn.name, integrations: maskIntegrations(tn.integrations) });
   }
   // /settings is ALWAYS the public website (tenant 1) — a logged-in staff session
   // must never change public site content. Staff pages use /settings/mine.
@@ -791,8 +993,13 @@ function routeGet(path) {
   }
   if (p === '/settings') return clone(tenantSettings(PUBLIC_TENANT));
   if (p === '/tooth-chart') {
-    staff();
-    return clone(sc(db.toothChartStates || []));
+    const st = staff();
+    if (!['admin', 'dentist', 'super'].includes(st.staff.role)) throw err(403, 'Dentist or clinic admin access only.');
+    const patientId = params.get('patientId');
+    if (!patientId) throw err(400, 'patientId is required — the tooth chart is per patient.');
+    const patient = sc(db.patients).find((x) => String(x.id) === String(patientId) && !isDeleted(x));
+    if (!patient) throw err(404, 'Patient not found.');
+    return clone(sc(db.toothChartStates || []).filter((t) => String(t.patientId) === String(patientId)));
   }
   if (p === '/slots') return getSlots(params);
 
@@ -813,13 +1020,18 @@ function routeGet(path) {
       throw err(401, 'Please sign in.');
     }
     if (SUPER_TABLES.has(table)) requireSuper();
+    roleGate(table, 'read', s.staff.role);
     if (table === 'staff') return clone(sc(db.staff).map(stripSecrets));
     if (table === 'tenants') return clone(db.tenants);
-    return clone(sc(db[table]));
+    const includeDeleted = params.get('includeDeleted') === '1' && ['admin', 'super'].includes(s.staff.role);
+    const rows = sc(db[table], undefined, includeDeleted);
+    return clone(table === 'auditLogs' ? rows.slice(-300).reverse() : rows);
   }
 
   if (parts.length === 2 && TABLES.includes(parts[0])) {
-    staff();
+    const st = staff();
+    if (SUPER_TABLES.has(parts[0])) requireSuper();
+    roleGate(parts[0], 'read', st.staff.role);
     const list = sc(db[parts[0]]);
     const item = list.find((x) => String(x.id) === parts[1]);
     if (!item) throw err(404, 'Not found');
@@ -1278,6 +1490,7 @@ function recallReminderDraft(id) {
 function routePost(path, body) {
   if (path === '/auth/login') return login(body);
   if (path === '/contact') return createContactLead(body);
+  if (path === '/integrations/test') return integrationsTest(body);
   {
     const m = path.match(/^\/recall\/([^/]+)\/reminder-draft$/);
     if (m) return recallReminderDraft(m[1]);
@@ -1321,6 +1534,7 @@ function routePost(path, body) {
     if (TENANT_TABLES.has(parts[0]) && tid() === null) {
       throw err(400, 'Pick a clinic first.');
     }
+    roleGate(parts[0], 'write', st.staff.role);
     const allowTenantId = st.staff.role === 'super';
     const clean = sanitizeBody(body, { allowTenantId });
     const sgErr = statusGuardError(parts[0], null, clean, st.staff.role);
@@ -1337,7 +1551,15 @@ function routePost(path, body) {
         clean.amount = amt;
       }
       applyInvoicePlan(clean);
+      applyInvoiceTax(clean, tid(), null);
+      if (!clean.number) clean.number = nextInvoiceNumber(tid());
     }
+    if (parts[0] === 'patients' && clean.phone !== undefined && clean.phone !== '') {
+      const np = normalizePhone(clean.phone);
+      if (!np) throw err(400, 'Please enter a valid 10-digit Indian mobile number.');
+      clean.phone = np;
+    }
+    if (parts[0] === 'appointments') appointmentCheck(clean, null, tid());
     if (parts[0] === 'expenses' && clean.amount !== undefined) {
       const amt = Number(clean.amount);
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
@@ -1357,6 +1579,7 @@ function routePost(path, body) {
       ...clean
     };
     db[parts[0]].push(item);
+    logAudit('create', parts[0], item.id, `${parts[0]} #${item.id} created`);
     persist();
     return clone(parts[0] === 'staff' ? stripSecrets(item) : item);
   }
@@ -1367,10 +1590,15 @@ function routePut(path, body) {
   const parts = path.split('/').filter(Boolean);
 
   if (path === '/settings') {
-    staff();
+    const st = staff();
     const patchCheck = validateSettingsPatch(body || {});
     if (patchCheck.error) throw err(400, patchCheck.error);
     const t = tid() ?? PUBLIC_TENANT;
+    const currentSettings = tenantSettings(t);
+    if (body && body._version !== undefined && Number(body._version) !== Number(currentSettings._version || 0)) {
+      throw err(409, 'Settings were changed by someone else just now. Please reload and try again.');
+    }
+    body = { ...(body || {}), _version: Number(currentSettings._version || 0) + 1 };
     if (String(t) === String(PUBLIC_TENANT)) {
       // Tenant 1 owns the public website — update global settings
       db.settings = { ...db.settings, ...(body || {}) };
@@ -1379,26 +1607,34 @@ function routePut(path, body) {
       if (!tn) throw err(404, 'Clinic not found.');
       tn.settings = { ...(tn.settings || db.settings), ...(body || {}) };
     }
+    logAudit('settings.update', 'settings', t, 'Clinic settings updated');
     persist();
     return clone(tenantSettings(t));
   }
   if (parts.length === 2 && parts[0] === 'tooth-chart') {
-    staff();
+    const st = staff();
+    if (!['admin', 'dentist', 'super'].includes(st.staff.role)) throw err(403, 'Dentist or clinic admin access only.');
     const tooth = Number(parts[1]);
     const state = (body || {}).state;
+    const patientId = (body || {}).patientId;
     const q = Math.floor(tooth / 10); const u = tooth % 10;
     if (!Number.isInteger(tooth) || q < 1 || q > 8 || u < 1 || u > 8) throw err(400, 'Invalid tooth number.');
     if (!TOOTH_STATES.has(state)) throw err(400, 'Invalid tooth state.');
+    if (!patientId) throw err(400, 'patientId is required — the tooth chart is per patient.');
+    const patient = sc(db.patients).find((x) => String(x.id) === String(patientId) && !isDeleted(x));
+    if (!patient) throw err(404, 'Patient not found.');
     db.toothChartStates = db.toothChartStates || [];
     const scoped = sc(db.toothChartStates);
-    const existing = scoped.find((t) => t.tooth === tooth);
-    if (existing) existing.state = (body || {}).state;
-    else db.toothChartStates.push({ tenantId: tid() || PUBLIC_TENANT, tooth: Number(parts[1]), state: (body || {}).state });
+    const existing = scoped.find((t) => t.tooth === tooth && String(t.patientId) === String(patientId));
+    if (existing) existing.state = state;
+    else db.toothChartStates.push({ tenantId: tid() || PUBLIC_TENANT, patientId: patient.id, tooth, state });
+    logAudit('tooth-chart.update', 'toothChartStates', patient.id, `Tooth ${tooth} → ${state} for patient #${patient.id}`);
     persist();
-    return clone(sc(db.toothChartStates));
+    return clone(sc(db.toothChartStates).filter((t) => String(t.patientId) === String(patientId)));
   }
   if (path === '/integrations') {
     const st = staff();
+    if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
     const { tenantId, key, config, disconnect } = body || {};
     if (!key) throw err(400, 'Missing connector key.');
     const targetId = tenantId !== undefined ? tenantId : tid();
@@ -1411,9 +1647,15 @@ function routePut(path, body) {
     if (!tn) throw err(404, 'Clinic not found.');
     tn.integrations = tn.integrations || {};
     if (disconnect) delete tn.integrations[key];
-    else tn.integrations[key] = { status: 'configured', config: config || {}, connectedAt: todayISO() };
+    else {
+      const prev = (tn.integrations[key] && tn.integrations[key].config) || {};
+      const merged = { ...(config || {}) };
+      Object.keys(merged).forEach((ck) => { if (merged[ck] === SECRET_MASK) merged[ck] = prev[ck] || ''; });
+      tn.integrations[key] = { status: 'configured', config: merged, connectedAt: todayISO() };
+    }
+    logAudit(disconnect ? 'integration.disconnect' : 'integration.save', 'integrations', key, `${key} ${disconnect ? 'disconnected' : 'credentials saved'} for clinic ${targetId}`);
     persist();
-    return clone({ ok: true, integrations: tn.integrations });
+    return clone({ ok: true, integrations: maskIntegrations(tn.integrations) });
   }
 
   if (parts.length === 2 && TABLES.includes(parts[0])) {
@@ -1429,6 +1671,7 @@ function routePut(path, body) {
       throw err(403, 'This record belongs to another clinic.');
     }
     const st = staff();
+    roleGate(parts[0], 'write', st.staff.role);
     const patch = sanitizeBody(body, { allowTenantId: st.staff.role === 'super' });
     const sgErr = statusGuardError(parts[0], arr[i], patch, st.staff.role);
     if (sgErr) throw sgErr;
@@ -1439,6 +1682,13 @@ function routePut(path, body) {
       patch.amount = amt;
     }
     if (parts[0] === 'invoices') applyInvoicePlan(patch);
+    if (parts[0] === 'invoices' && (patch.amount !== undefined || patch.taxRate !== undefined)) applyInvoiceTax(patch, tid(), arr[i]);
+    if (parts[0] === 'patients' && patch.phone !== undefined && patch.phone !== '') {
+      const np = normalizePhone(patch.phone);
+      if (!np) throw err(400, 'Please enter a valid 10-digit Indian mobile number.');
+      patch.phone = np;
+    }
+    if (parts[0] === 'appointments') appointmentCheck({ ...arr[i], ...patch }, arr[i].id, tid());
     if (parts[0] === 'expenses' && patch.amount !== undefined) {
       const amt = Number(patch.amount);
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
@@ -1456,6 +1706,7 @@ function routePut(path, body) {
       patch.updatedAt = new Date().toISOString();
     }
     arr[i] = { ...arr[i], ...patch };
+    logAudit('update', parts[0], arr[i].id, `${parts[0]} #${arr[i].id} updated`);
     persist();
     return clone(parts[0] === 'staff' ? stripSecrets(arr[i]) : arr[i]);
   }
@@ -1475,9 +1726,17 @@ function routeDel(path) {
     if (t !== null && String(item.tenantId || PUBLIC_TENANT) !== String(t)) {
       throw err(403, 'This record belongs to another clinic.');
     }
+    roleGate(parts[0], 'del', session().staff.role);
     const dgErr = deleteGuardError(parts[0], item);
     if (dgErr) throw dgErr;
+    if (SOFT_DELETE_TABLES.has(parts[0])) {
+      full[i] = { ...item, deletedAt: new Date().toISOString(), deletedBy: session().staff.name || session().staff.id };
+      logAudit('soft-delete', parts[0], item.id, `${parts[0]} #${item.id} soft-deleted`);
+      persist();
+      return { ok: true, softDeleted: true };
+    }
     full.splice(i, 1);
+    logAudit('delete', parts[0], item.id, `${parts[0]} #${item.id} deleted`);
     persist();
     return { ok: true };
   }

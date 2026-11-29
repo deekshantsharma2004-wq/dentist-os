@@ -16,6 +16,7 @@ import {
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
 import AllergyBanner from '../../components/AllergyBanner.jsx';
+import { downloadCsv } from '../../lib/csv';
 
 export default function Patients() {
   const [patients, setPatients] = useState([]);
@@ -158,6 +159,16 @@ export default function Patients() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
+            <Button
+              variant="outline"
+              onClick={() => downloadCsv(
+                'patients.csv',
+                ['Name', 'Phone', 'Email', 'Age', 'Gender', 'Status', 'Last Visit', 'Allergies'],
+                patients.map((pt) => [pt.name, pt.phone, pt.email, pt.age, pt.gender, pt.status, pt.lastVisit, pt.allergies])
+              )}
+            >
+              Export CSV
+            </Button>
             <Button variant="primary" onClick={openAddModal}>
               <Plus className="h-4 w-4 mr-1" /> Add Patient
             </Button>

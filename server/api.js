@@ -5,7 +5,32 @@ const { seed } = require('./seed');
 const { PASSWORD_HASH_PREFIX, hashPassword, verifyPassword } = require('./passwords');
 const bot = require('./bot');
 
-load(seed);
+// Fresh-seed date shifting (audit D1): demoData.json dates are anchored to the
+// seed authoring date; on a FRESH database shift every date by (today - anchor)
+// so the demo never looks stale. Existing db.json files are untouched.
+const SEED_ANCHOR = '2026-11-29';
+function shiftSeedDates(data) {
+  const istFmtTmp = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const today = istFmtTmp.format(new Date());
+  const delta = Math.round((Date.parse(today + 'T00:00:00Z') - Date.parse(SEED_ANCHOR + 'T00:00:00Z')) / 86400000);
+  if (!delta) return data;
+  const clone = JSON.parse(JSON.stringify(data));
+  const shiftDate = (d) => new Date(Date.parse(d + 'T00:00:00Z') + delta * 86400000).toISOString().slice(0, 10);
+  const walk = (v, key) => {
+    if (typeof v === 'string') {
+      if (/^(dob|dateOfBirth)$/i.test(key || '')) return v;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return shiftDate(v);
+      const m = v.match(/^(\d{4}-\d{2}-\d{2})(T.*)$/);
+      if (m) return shiftDate(m[1]) + m[2];
+      return v;
+    }
+    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    if (v && typeof v === 'object') { Object.keys(v).forEach((k) => { v[k] = walk(v[k], k); }); return v; }
+    return v;
+  };
+  return walk(clone, '');
+}
+load(() => shiftSeedDates(seed));
 
 const router = express.Router();
 const db = get();
@@ -48,13 +73,79 @@ const TABLES = [
   'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
   'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
   'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks',
-  'blogPosts'
+  'blogPosts', 'auditLogs'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old db.json
 const SUPER_TABLES = new Set(['tenants', 'staff']);
 const COMPLIANCE_TABLES = new Set(['legalRequests', 'securityIncidents']);
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']);
+
+// ---- Role matrix (audit S3, 2026-11-30): per-table read/write/delete ----
+// Roles: super (agency owner, bypasses table matrix), admin (clinic admin),
+// dentist, front (receptionist). statusGuardError still applies on top
+// (e.g. only a dentist approves prescriptions — even super cannot).
+const TABLE_ACCESS = {
+  patients:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  dentists:          { read: ['admin', 'front', 'dentist'], write: ['admin'], del: ['admin'] },
+  appointments:      { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  treatmentPlans:    { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  invoices:          { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  leads:             { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  reviews:           { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  tasks:             { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  inventory:         { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  automations:       { read: ['admin'], write: ['admin'], del: ['admin'] },
+  recall:            { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  socialPosts:       { read: ['admin'], write: ['admin'], del: ['admin'] },
+  whatsappChats:     { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  qrCodes:           { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  labCases:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  prescriptions:     { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  clinicalNotes:     { read: ['admin', 'dentist'], write: ['admin', 'dentist'], del: ['admin'] },
+  consents:          { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  estimates:         { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  expenses:          { read: ['admin'], write: ['admin'], del: ['admin'] },
+  waitlist:          { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  waitlistOffers:    { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  intakeSubmissions: { read: ['admin', 'front', 'dentist'], write: ['admin', 'front', 'dentist'], del: ['admin'] },
+  missedCalls:       { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  paymentLinks:      { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
+  blogPosts:         { read: ['admin', 'dentist'], write: ['admin'], del: ['admin'] },
+  auditLogs:         { read: ['admin'], write: [], del: [] }
+};
+function roleAllowed(table, action, role) {
+  if (role === 'super') return true;
+  const a = TABLE_ACCESS[table];
+  if (!a) return true; // tenants/staff/legal handled by their own gates
+  return (a[action] || []).includes(role);
+}
+function roleGateError(table, action, role) {
+  return roleAllowed(table, action, role) ? null : { status: 403, error: 'Your role does not have access to this section. Ask the clinic admin.' };
+}
+
+// Soft-delete: key clinical/financial/operational records are marked deleted
+// (deletedAt/deletedBy) instead of being erased; lists hide them by default.
+const SOFT_DELETE_TABLES = new Set(['patients', 'appointments', 'invoices', 'prescriptions', 'consents', 'estimates', 'treatmentPlans', 'clinicalNotes', 'expenses', 'leads']);
+const isDeleted = (x) => !!(x && x.deletedAt);
+
+// Audit trail: who changed what (audit F4). Capped so the JSON DB stays lean.
+function logAudit(s, action, table, recordId, summary) {
+  try {
+    db.auditLogs = db.auditLogs || [];
+    db.auditLogs.push({
+      id: nextId(),
+      tenantId: (s && s.staff && s.staff.role !== 'super' ? s.staff.tenantId : (s && s.viewTenantId) || PUBLIC_TENANT),
+      actorId: s && s.staff ? s.staff.id : null,
+      actorName: s && s.staff ? s.staff.name : 'system',
+      actorRole: s && s.staff ? s.staff.role : 'system',
+      action, table, recordId: recordId === undefined ? null : recordId,
+      summary: String(summary || '').slice(0, 200),
+      at: new Date().toISOString()
+    });
+    if (db.auditLogs.length > 2000) db.auditLogs.splice(0, db.auditLogs.length - 2000);
+  } catch (_) { /* audit must never break the main action */ }
+}
 
 const BOOKING_SLOTS = ['09:00', '09:45', '10:30', '11:15', '12:00', '14:00', '14:45', '15:30', '16:15', '17:00', '17:45'];
 const TOOTH_STATES = new Set(['healthy', 'filled', 'crowned', 'rootcanal', 'implant', 'extracted']);
@@ -133,9 +224,9 @@ function tid(req) {
 
 // Tenant scope filter. Records without a tenantId are treated as belonging to
 // the public tenant — previously they were visible to EVERY tenant.
-function sc(arr, t) {
-  if (t === null || t === undefined) return arr;
-  return arr.filter((x) => String(x.tenantId || PUBLIC_TENANT) === String(t));
+function sc(arr, t, includeDeleted = false) {
+  const scoped = (t === null || t === undefined) ? arr : arr.filter((x) => String(x.tenantId || PUBLIC_TENANT) === String(t));
+  return includeDeleted ? scoped : scoped.filter((x) => !x.deletedAt);
 }
 
 function tenantSettings(t) {
@@ -432,6 +523,15 @@ function statusGuardError(table, existing, body, role) {
       return { status: 403, error: 'New reviews start as pending. Only a clinic admin can publish reviews.' };
     }
   }
+  if (table === 'appointments' && existing && changed) {
+    const terminal = ['completed', 'cancelled', 'no-show', 'no show'];
+    if (terminal.includes(cur.toLowerCase()) && next.toLowerCase() === 'scheduled') {
+      return { status: 400, error: 'A finished appointment cannot be moved back to Scheduled. Create a new appointment instead.' };
+    }
+  }
+  if (table === 'invoices' && existing && changed && cur.toLowerCase() === 'paid' && next.toLowerCase() !== 'paid') {
+    return { status: 400, error: 'A paid invoice cannot be moved back to unpaid.' };
+  }
   if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
     return { status: 400, error: 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.' };
   }
@@ -487,7 +587,7 @@ router.post('/auth/login', (req, res) => {
     staff: stripSecrets(user), tenant, viewTenantId: null,
     expiresAt: Date.now() + SESSION_TTL_MS
   };
-  res.json({ staff: stripSecrets(user), tenant: safeTenant(tenant), token, mustChangePassword: !!user.mustChangePassword });
+  res.json({ staff: stripSecrets(user), tenant: safeTenant(tenant), token, mustChangePassword: !!user.mustChangePassword, expiresAt: SESSIONS[token].expiresAt });
 });
 
 router.post('/auth/change-password', (req, res) => {
@@ -555,6 +655,7 @@ function maskIntegrations(integrations) {
 router.get('/integrations', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
   const t = tid(req);
   if (t === null) {
     return res.json(db.tenants.map((tn) => ({ id: tn.id, name: tn.name, integrations: maskIntegrations(tn.integrations) })));
@@ -567,6 +668,7 @@ router.get('/integrations', (req, res) => {
 router.put('/integrations', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
   const { tenantId, key, config, disconnect } = req.body || {};
   if (!key) return res.status(400).json({ error: 'Missing connector key.' });
   const targetId = tenantId !== undefined ? tenantId : tid(req);
@@ -588,7 +690,42 @@ router.put('/integrations', (req, res) => {
     tn.integrations[key] = { status: 'configured', config: merged, connectedAt: istToday() };
   }
   save();
+  logAudit(s, disconnect ? 'integration.disconnect' : 'integration.save', 'integrations', key, `${key} ${disconnect ? 'disconnected' : 'credentials saved'} for clinic ${targetId}`);
+  save();
   res.json({ ok: true, integrations: maskIntegrations(tn.integrations) });
+});
+
+// Test-connection (audit A9): honest config-completeness check ONLY. It never
+// contacts Meta/MSG91/Razorpay and never sends anything — the founder/clinic
+// connects real accounts later; until a live test is run from the production
+// server with real keys, the status stays "configured, not live-tested".
+const INTEGRATION_REQUIRED = {
+  whatsapp: ['phoneNumberId', 'apiKey'],
+  sms: ['senderId', 'authKey', 'templateId'],
+  razorpay: ['keyId', 'keySecret'],
+  calendar: ['calendarId', 'serviceEmail'],
+  email: ['smtpHost', 'username', 'password'],
+  reviews: ['placeId']
+};
+router.post('/integrations/test', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
+  const { key, tenantId } = req.body || {};
+  if (!key || !INTEGRATION_REQUIRED[key]) return res.status(400).json({ error: 'Unknown connector.' });
+  const targetId = tenantId !== undefined ? tenantId : tid(req);
+  if (targetId === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  if (s.staff.role !== 'super' && String(s.staff.tenantId) !== String(targetId)) {
+    return res.status(403).json({ error: 'You can only test connectors for your own clinic.' });
+  }
+  const tn = db.tenants.find((x) => String(x.id) === String(targetId));
+  if (!tn) return res.status(404).json({ error: 'Clinic not found.' });
+  const cfg = (tn.integrations && tn.integrations[key] && tn.integrations[key].config) || {};
+  const missing = INTEGRATION_REQUIRED[key].filter((f) => !cfg[f]);
+  if (missing.length) {
+    return res.json({ ok: false, status: 'not_configured', missing, message: `Not configured — missing: ${missing.join(', ')}. Nothing was sent.` });
+  }
+  res.json({ ok: true, status: 'configured_not_live_tested', missing: [], message: 'All required fields are saved. Live connection test runs from the production server after the clinic connects its real account — no message was sent by this check.' });
 });
 
 // ---- WhatsApp webhook: verification, inbound messages, delivery status ----
@@ -1328,6 +1465,61 @@ function buildEmiSchedule(amount, months, startIso) {
   }
   return out;
 }
+// Admin appointment guard (audit A6): double-booking + past-date check on the
+// generic appointments routes (public /bookings already had its own check).
+function appointmentCheck(body, excludeId, tenantId) {
+  const date = body.date; const time = body.time;
+  if (date !== undefined) {
+    if (!isIsoDate(date)) return { status: 400, error: 'Invalid date. Use YYYY-MM-DD.' };
+    if (date < istToday()) return { status: 400, error: 'Appointment date is in the past.' };
+  }
+  if (date && time) {
+    const conflict = sc(db.appointments, tenantId).some((a) =>
+      String(a.id) !== String(excludeId)
+      && !isDeleted(a)
+      && a.date === date && a.time === time
+      && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())
+      && (a.dentistId == null || body.dentistId == null || String(a.dentistId) === String(body.dentistId)));
+    if (conflict) return { status: 409, error: 'That dentist already has an appointment at this date and time.' };
+  }
+  return null;
+}
+
+// Sequential invoice numbering (audit A5): prefix from clinic billing profile,
+// per-tenant counter so numbers never repeat after deletes.
+function nextInvoiceNumber(tenantId) {
+  const settings = tenantSettings(tenantId);
+  const prefix = String((settings.billingProfile && settings.billingProfile.invoicePrefix) || 'INV').toUpperCase();
+  db.invoiceCounters = db.invoiceCounters || {};
+  const key = String(tenantId || PUBLIC_TENANT);
+  const existingMax = sc(db.invoices, tenantId).reduce((m, inv) => {
+    const mm = String(inv.number || '').match(/-(\d+)$/);
+    return mm ? Math.max(m, parseInt(mm[1], 10)) : m;
+  }, 0);
+  const next = Math.max(db.invoiceCounters[key] || 0, existingMax) + 1;
+  db.invoiceCounters[key] = next;
+  return `${prefix}-${istToday().slice(0, 4)}-${String(next).padStart(3, '0')}`;
+}
+
+// GST fields (audit A5): taxRate from body or clinic billing default (0–28%),
+// taxAmount + totalAmount computed server-side. amount stays the subtotal.
+function applyInvoiceTax(body, tenantId, existing) {
+  const settings = tenantSettings(tenantId);
+  const amount = body.amount !== undefined ? Number(body.amount) : (existing ? Number(existing.amount) : undefined);
+  if (amount === undefined) return null;
+  if (!Number.isFinite(amount) || amount < 0) return 'Invalid invoice amount.';
+  let rate = body.taxRate !== undefined ? Number(body.taxRate)
+    : (existing && existing.taxRate !== undefined ? Number(existing.taxRate)
+    : Number((settings.billingProfile && settings.billingProfile.defaultTaxRate) || 0));
+  if (!Number.isFinite(rate) || rate < 0 || rate > 28) return 'GST rate must be between 0 and 28.';
+  body.amount = amount;
+  body.taxRate = rate;
+  body.taxAmount = Math.round(amount * rate) / 100;
+  body.totalAmount = Math.round((amount + body.taxAmount) * 100) / 100;
+  if (settings.billingProfile && settings.billingProfile.gstin) body.gstin = settings.billingProfile.gstin;
+  return null;
+}
+
 function applyInvoicePlan(body) {
   // Returns an error string or null; mutates body to attach the EMI schedule.
   if (body.paymentPlan === undefined) return null;
@@ -1407,9 +1599,13 @@ TABLES.forEach((t) => {
     if (COMPLIANCE_TABLES.has(t) && !['admin', 'super'].includes(s.staff.role)) {
       return res.status(403).json({ error: 'Clinic administrator access only.' });
     }
+    const rg = roleGateError(t, 'read', s.staff.role);
+    if (rg) return res.status(rg.status).json({ error: rg.error });
     if (t === 'staff') return res.json(sc(db.staff, tid(req)).map(stripSecrets));
     if (t === 'tenants') return res.json(db.tenants.map(safeTenant));
-    res.json(sc(db[t], tid(req)));
+    const includeDeleted = req.query.includeDeleted === '1' && ['admin', 'super'].includes(s.staff.role);
+    const rows = sc(db[t], tid(req), includeDeleted);
+    res.json(t === 'auditLogs' ? rows.slice(-300).reverse() : rows);
   });
 
   router.post('/' + t, (req, res) => {
@@ -1424,6 +1620,8 @@ TABLES.forEach((t) => {
     if (TENANT_TABLES.has(t) && tid(req) === null) {
       return res.status(400).json({ error: 'Pick a clinic first.' });
     }
+    const rgPost = roleGateError(t, 'write', s.staff.role);
+    if (rgPost) return res.status(rgPost.status).json({ error: rgPost.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
     const sgErr = statusGuardError(t, null, body, s.staff.role);
@@ -1456,9 +1654,24 @@ TABLES.forEach((t) => {
       body.createdAt = new Date().toISOString();
       body.updatedAt = body.createdAt;
     }
+    if (t === 'patients' && body.phone !== undefined && body.phone !== '') {
+      const np = normalizePhone(body.phone);
+      if (!np) return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+      body.phone = np;
+    }
+    if (t === 'appointments') {
+      const aErr = appointmentCheck(body, null, tid(req));
+      if (aErr) return res.status(aErr.status).json({ error: aErr.error });
+    }
+    if (t === 'invoices') {
+      const tErr = applyInvoiceTax(body, tid(req), null);
+      if (tErr) return res.status(400).json({ error: tErr });
+      if (!body.number) body.number = nextInvoiceNumber(tid(req));
+    }
     const stamp = TENANT_TABLES.has(t) ? { tenantId: tid(req) || PUBLIC_TENANT } : {};
     const item = { id: nextId(), created_date: new Date().toISOString(), ...stamp, ...body };
     db[t].push(item);
+    logAudit(s, 'create', t, item.id, `${t} #${item.id} created`);
     save();
     res.json(t === 'staff' ? stripSecrets(item) : item);
   });
@@ -1480,6 +1693,8 @@ TABLES.forEach((t) => {
     if (t !== 'tenants' && active !== null && String(arr[i].tenantId || PUBLIC_TENANT) !== String(active)) {
       return res.status(403).json({ error: 'This record belongs to another clinic.' });
     }
+    const rgPut = roleGateError(t, 'write', s.staff.role);
+    if (rgPut) return res.status(rgPut.status).json({ error: rgPut.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
     const sgErr = statusGuardError(t, arr[i], body, s.staff.role);
@@ -1513,7 +1728,21 @@ TABLES.forEach((t) => {
       if (merged.status === 'draft') body.publishedAt = arr[i].publishedAt || null;
       body.updatedAt = new Date().toISOString();
     }
+    if (t === 'patients' && body.phone !== undefined && body.phone !== '') {
+      const np = normalizePhone(body.phone);
+      if (!np) return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+      body.phone = np;
+    }
+    if (t === 'appointments') {
+      const aErr = appointmentCheck({ ...arr[i], ...body }, arr[i].id, tid(req));
+      if (aErr) return res.status(aErr.status).json({ error: aErr.error });
+    }
+    if (t === 'invoices' && (body.amount !== undefined || body.taxRate !== undefined)) {
+      const tErr = applyInvoiceTax(body, tid(req), arr[i]);
+      if (tErr) return res.status(400).json({ error: tErr });
+    }
     arr[i] = { ...arr[i], ...body };
+    logAudit(s, 'update', t, arr[i].id, `${t} #${arr[i].id} updated`);
     save();
     res.json(t === 'staff' ? stripSecrets(arr[i]) : arr[i]);
   });
@@ -1534,9 +1763,19 @@ TABLES.forEach((t) => {
     if (t !== 'tenants' && active !== null && String(arr[i].tenantId || PUBLIC_TENANT) !== String(active)) {
       return res.status(403).json({ error: 'This record belongs to another clinic.' });
     }
+    const rgDel = roleGateError(t, 'del', s.staff.role);
+    if (rgDel) return res.status(rgDel.status).json({ error: rgDel.error });
     const dgErr = deleteGuardError(t, arr[i]);
     if (dgErr) return res.status(dgErr.status).json({ error: dgErr.error });
+    if (SOFT_DELETE_TABLES.has(t)) {
+      arr[i] = { ...arr[i], deletedAt: new Date().toISOString(), deletedBy: s.staff.name || s.staff.id };
+      logAudit(s, 'soft-delete', t, arr[i].id, `${t} #${arr[i].id} soft-deleted`);
+      save();
+      return res.json({ ok: true, softDeleted: true });
+    }
+    const removedId = arr[i].id;
     arr.splice(i, 1);
+    logAudit(s, 'delete', t, removedId, `${t} #${removedId} deleted`);
     save();
     res.json({ ok: true });
   });
@@ -1612,6 +1851,13 @@ router.put('/settings', (req, res) => {
   }
   const patchCheck = validateSettingsPatch(patch);
   if (patchCheck.error) return res.status(400).json({ error: patchCheck.error });
+  // Optimistic version check (audit A11): two editors (Settings/WebsiteMgr)
+  // must not silently overwrite each other.
+  const currentSettings = tenantSettings(t);
+  if (patch._version !== undefined && Number(patch._version) !== Number(currentSettings._version || 0)) {
+    return res.status(409).json({ error: 'Settings were changed by someone else just now. Please reload and try again.' });
+  }
+  patch._version = Number(currentSettings._version || 0) + 1;
   if (String(t) === '1') {
     db.settings = { ...db.settings, ...patch };
   } else {
@@ -1619,6 +1865,7 @@ router.put('/settings', (req, res) => {
     if (!tn) return res.status(404).json({ error: 'Clinic not found.' });
     tn.settings = { ...(tn.settings || db.settings), ...patch };
   }
+  logAudit(s, 'settings.update', 'settings', t, 'Clinic settings updated');
   save();
   res.json(tenantSettings(t));
 });
@@ -1710,6 +1957,7 @@ router.get('/dashboard', (req, res) => {
 router.get('/audit', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
   res.json(getAudit(tid(req)));
 });
 
@@ -1720,26 +1968,40 @@ function isValidTooth(n) {
   return Number.isInteger(n) && q >= 1 && q <= 8 && u >= 1 && u <= 8;
 }
 
+// Tooth chart is PER PATIENT (audit A1): every state row carries patientId.
+// Legacy global rows (no patientId) are ignored by reads — they belonged to no
+// patient and showing them for everyone was the bug.
 router.get('/tooth-chart', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
-  res.json(sc(db.toothChartStates || [], tid(req)));
+  if (!['admin', 'dentist', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Dentist or clinic admin access only.' });
+  const patientId = req.query.patientId;
+  if (!patientId) return res.status(400).json({ error: 'patientId is required — the tooth chart is per patient.' });
+  const patient = sc(db.patients, tid(req)).find((p) => String(p.id) === String(patientId) && !isDeleted(p));
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
+  res.json(sc(db.toothChartStates || [], tid(req)).filter((t) => String(t.patientId) === String(patientId)));
 });
 
 router.put('/tooth-chart/:tooth', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'dentist', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Dentist or clinic admin access only.' });
   const tooth = Number(req.params.tooth);
   const state = (req.body || {}).state;
+  const patientId = (req.body || {}).patientId;
   if (!isValidTooth(tooth)) return res.status(400).json({ error: 'Invalid tooth number.' });
   if (!TOOTH_STATES.has(state)) return res.status(400).json({ error: 'Invalid tooth state.' });
+  if (!patientId) return res.status(400).json({ error: 'patientId is required — the tooth chart is per patient.' });
+  const patient = sc(db.patients, tid(req)).find((p) => String(p.id) === String(patientId) && !isDeleted(p));
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' });
   db.toothChartStates = db.toothChartStates || [];
   const scoped = sc(db.toothChartStates, tid(req));
-  const existing = scoped.find((t) => t.tooth === tooth);
+  const existing = scoped.find((t) => t.tooth === tooth && String(t.patientId) === String(patientId));
   if (existing) existing.state = state;
-  else db.toothChartStates.push({ tenantId: tid(req) || PUBLIC_TENANT, tooth, state });
+  else db.toothChartStates.push({ tenantId: tid(req) || PUBLIC_TENANT, patientId: patient.id, tooth, state });
+  logAudit(s, 'tooth-chart.update', 'toothChartStates', patient.id, `Tooth ${tooth} → ${state} for patient #${patient.id}`);
   save();
-  res.json(sc(db.toothChartStates, tid(req)));
+  res.json(sc(db.toothChartStates, tid(req)).filter((t) => String(t.patientId) === String(patientId)));
 });
 
 // ---- Public booking (always tenant 1 — the clinic that owns the website) ----
@@ -1768,6 +2030,10 @@ router.post('/bookings', (req, res) => {
   }
   if (!isIsoDate(date)) return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD.' });
   if (date < istToday()) return res.status(400).json({ error: 'Please pick today or a future date.' });
+  if (date === istToday()) {
+    const nowTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+    if (String(time) <= nowTime) return res.status(400).json({ error: 'That time has already passed today. Please pick a later slot.' });
+  }
   if (isClinicClosedOn(tenantSettings(PUBLIC_TENANT), date)) return res.status(400).json({ error: 'The clinic is closed on that day. Please pick another date.' });
   if (!generateSlots(tenantSettings(PUBLIC_TENANT), date).includes(time)) return res.status(400).json({ error: 'Invalid time slot.' });
   const normalizedPhone = normalizePhone(phone);
@@ -1797,7 +2063,12 @@ router.post('/bookings', (req, res) => {
   const appt = {
     id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient.id,
     dentistId: dentist ? dentist.id : null,
-    date, time, type: 'checkup', procedure: String(service).slice(0, 120), fee: 0, status: 'Scheduled'
+    date, time, type: 'checkup', procedure: String(service).slice(0, 120),
+    fee: String(service).split(' + ').reduce((sum, nm) => {
+      const sv = (tenantSettings(PUBLIC_TENANT).services || []).find((x) => x.name === nm.trim());
+      return sum + (sv ? Number(sv.price) || 0 : 0);
+    }, 0),
+    status: 'Scheduled'
   };
   db.appointments.push(appt);
   db.consentLogs = db.consentLogs || [];

@@ -1,4 +1,4 @@
-import { getSession } from './auth';
+import { getSession, clearSession } from './auth';
 
 const BASE = '/api';
 const DEMO = import.meta.env.VITE_DEMO === '1';
@@ -15,6 +15,7 @@ const apiDemoLazy = {
 };
 
 async function handle(res) {
+  if (res.status === 401) clearSession(); // expired/invalid session → guards send user to login
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     const err = new Error(body.error || `Request failed (${res.status})`);

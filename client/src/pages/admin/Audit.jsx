@@ -19,6 +19,7 @@ export default function Audit() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activity, setActivity] = useState([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -26,6 +27,9 @@ export default function Audit() {
       .then((d) => { if (isMounted) setData(d); })
       .catch((err) => { if (isMounted) setError(err.message || 'Could not load audit numbers.'); })
       .finally(() => { if (isMounted) setLoading(false); });
+    api.get('/auditLogs')
+      .then((rows) => { if (isMounted) setActivity(Array.isArray(rows) ? rows.slice(0, 25) : []); })
+      .catch(() => { /* activity log is supplementary — numbers above still show */ });
     return () => { isMounted = false; };
   }, []);
 
@@ -208,6 +212,30 @@ export default function Audit() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Activity log — who changed what (from the audit trail) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent Activity — Who Changed What</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {activity.length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">No activity recorded yet. Actions in this admin panel will appear here.</p>
+          ) : (
+            <ul className="divide-y divide-border/60">
+              {activity.map((a) => (
+                <li key={a.id} className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span>
+                    <span className="font-medium">{a.actorName}</span>
+                    <span className="text-muted-foreground"> ({a.actorRole}) · {a.summary}</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">{new Date(a.at).toLocaleString('en-IN')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <p className="text-xs text-muted-foreground">
         How to read this page: bookings = appointments dated this month; no-show rate = no-shows ÷ finished visits

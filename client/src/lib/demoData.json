@@ -1076,7 +1076,7 @@
   {
    "id": 2,
    "platform": "Facebook",
-   "content": "Invisalign special this month — free consultation + scan. Book now!",
+   "content": "Invisalign special this month — consultation and check-up. Book now!",
    "scheduledDate": "2026-11-22",
    "status": "draft-ready",
    "likes": 0,
@@ -1185,22 +1185,26 @@
   {
    "tooth": 14,
    "state": "filled",
-   "tenantId": 1
+   "tenantId": 1,
+   "patientId": 1
   },
   {
    "tooth": 15,
    "state": "filled",
-   "tenantId": 1
+   "tenantId": 1,
+   "patientId": 1
   },
   {
    "tooth": 26,
    "state": "filled",
-   "tenantId": 1
+   "tenantId": 1,
+   "patientId": 1
   },
   {
    "tooth": 46,
    "state": "implant",
-   "tenantId": 1
+   "tenantId": 1,
+   "patientId": 1
   }
  ],
  "nextId": 1000,

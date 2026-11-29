@@ -29,6 +29,7 @@ export default function Appointments() {
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
+  const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
     patientId: '',
     dentistId: '',
@@ -97,9 +98,10 @@ export default function Appointments() {
       });
 
       setModalOpen(false);
+      setFormError('');
       fetchData();
     } catch (err) {
-      console.error('Failed to create appointment:', err);
+      setFormError(err.message || 'Appointment could not be created.');
     }
   };
 
@@ -262,6 +264,7 @@ export default function Appointments() {
         }
       >
         <form onSubmit={handleCreate} className="space-y-4">
+          {formError && <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{formError}</div>}
           <div>
             <label className="block text-sm font-medium mb-1">Patient *</label>
             <Select

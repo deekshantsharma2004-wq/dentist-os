@@ -13,6 +13,7 @@ import {
   statusVariant
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
+import { downloadCsv } from '../../lib/csv';
 import { Plus, Trash2, Wallet, AlertTriangle, Link2, CalendarClock } from 'lucide-react';
 
 export default function Invoices() {
@@ -74,16 +75,10 @@ export default function Invoices() {
     e.preventDefault();
     if (!patientId || !items || !amount) return;
 
-    const year = todayISO().slice(0, 4);
-    const seqs = invoices
-      .map((i) => String(i.number || ''))
-      .filter((n) => n.startsWith(`INV-${year}-`))
-      .map((n) => parseInt(n.split('-')[2], 10) || 0);
-    const invNumber = `INV-${year}-${String((seqs.length ? Math.max(...seqs) : 0) + 1).padStart(3, '0')}`;
-
+    // Invoice number is assigned by the server (sequential, prefix from clinic
+    // billing settings) — the client no longer computes it (audit A5).
     try {
       await api.post('/invoices', {
-        number: invNumber,
         patientId: Number(patientId),
         items,
         amount: Number(amount) || 0,
@@ -95,7 +90,7 @@ export default function Invoices() {
       setModalOpen(false);
       fetchData();
     } catch (err) {
-      console.error('Failed to create invoice:', err);
+      setLinkErr(err.message || 'Invoice could not be created.');
     }
   };
 
@@ -158,10 +153,22 @@ export default function Invoices() {
         title="Invoices"
         subtitle={`${invoices.length} invoices generated`}
         actions={
-          <Button onClick={openModal}>
-            <Plus className="h-4 w-4" />
-            New Invoice
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => downloadCsv(
+                'invoices.csv',
+                ['Invoice #', 'Patient', 'Date', 'Items', 'Amount (₹)', 'GST Rate %', 'GST (₹)', 'Total (₹)', 'Status'],
+                filteredInvoices.map((inv) => [inv.number || `INV-${inv.id}`, getPatientName(inv.patientId), inv.date, inv.items, inv.amount, inv.taxRate ?? 0, inv.taxAmount ?? 0, inv.totalAmount ?? inv.amount, inv.status])
+              )}
+            >
+              Export CSV
+            </Button>
+            <Button onClick={openModal}>
+              <Plus className="h-4 w-4" />
+              New Invoice
+            </Button>
+          </div>
         }
       />
 
@@ -234,7 +241,14 @@ export default function Invoices() {
                     <td className="p-4 font-medium">{getPatientName(inv.patientId)}</td>
                     <td className="p-4 text-muted-foreground">{formatDate(inv.date)}</td>
                     <td className="p-4 text-muted-foreground">{inv.items}</td>
-                    <td className="p-4 font-semibold">{formatINR(inv.amount)}</td>
+                    <td className="p-4 font-semibold">
+                      {formatINR(inv.amount)}
+                      {Number(inv.taxAmount) > 0 && (
+                        <div className="text-xs font-normal text-muted-foreground">
+                          + GST {inv.taxRate}% {formatINR(inv.taxAmount)} = {formatINR(inv.totalAmount ?? inv.amount)}
+                        </div>
+                      )}
+                    </td>
                     <td className="p-4">
                       <Badge variant={statusVariant(inv.status)}>{inv.status}</Badge>
                       {inv.paymentPlan === 'EMI' && (

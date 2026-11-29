@@ -65,6 +65,50 @@ function RequireStaff({ children }) {
   return children;
 }
 
+// Per-route role guard (audit S3): mirrors the nav roles in AdminLayout and
+// the server TABLE_ACCESS matrix. A role that cannot see a section in the nav
+// also cannot open it by typing the URL.
+function RequireRole({ roles, children }) {
+  const s = getSession();
+  if (!s || !s.staff) return <Navigate to="/admin-login" replace />;
+  if (s.staff.role === 'super') return children;
+  if (!roles.includes(s.staff.role)) return <Navigate to="/admin" replace />;
+  return children;
+}
+const R = {
+  audit: ['admin'],
+  patients: ['admin', 'front', 'dentist'],
+  appointments: ['admin', 'front', 'dentist'],
+  treatmentPlans: ['admin', 'dentist'],
+  toothChart: ['admin', 'dentist'],
+  dentists: ['admin'],
+  invoices: ['admin', 'front'],
+  leads: ['admin', 'front'],
+  social: ['admin'],
+  reviews: ['admin', 'front'],
+  recall: ['admin', 'front'],
+  automations: ['admin'],
+  aiAssistant: ['admin', 'dentist'],
+  tasks: ['admin', 'front', 'dentist'],
+  whatsapp: ['admin', 'front'],
+  qrCodes: ['admin', 'front'],
+  inventory: ['admin', 'dentist'],
+  settings: ['admin'],
+  integrations: ['admin'],
+  agency: [], // super only (RequireRole lets super through)
+  website: ['admin'],
+  compliance: ['admin'],
+  expenses: ['admin'],
+  waitlist: ['admin', 'front'],
+  missedCalls: ['admin', 'front'],
+  intake: ['admin', 'front', 'dentist'],
+  labTracker: ['admin', 'dentist', 'front'],
+  prescriptions: ['admin', 'dentist'],
+  clinicalNotes: ['admin', 'dentist'],
+  consents: ['admin', 'dentist', 'front'],
+  blog: ['admin']
+};
+
 export default function App() {
   return (
     <>
@@ -91,37 +135,37 @@ export default function App() {
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
-        <Route path="audit" element={<Audit />} />
-        <Route path="patients" element={<Patients />} />
-        <Route path="appointments" element={<Appointments />} />
-        <Route path="treatment-plans" element={<TreatmentPlans />} />
-        <Route path="tooth-chart" element={<ToothChart />} />
-        <Route path="dentists" element={<Dentists />} />
-        <Route path="invoices" element={<Invoices />} />
-        <Route path="leads" element={<LeadCRM />} />
-        <Route path="social" element={<Social />} />
-        <Route path="reviews" element={<ReviewsAdmin />} />
-        <Route path="recall" element={<Recall />} />
-        <Route path="automations" element={<Automations />} />
-        <Route path="ai-assistant" element={<AiAssistant />} />
-        <Route path="tasks" element={<Tasks />} />
-        <Route path="whatsapp" element={<WhatsApp />} />
-        <Route path="qr-codes" element={<QrCodes />} />
-        <Route path="inventory" element={<Inventory />} />
-        <Route path="settings" element={<Settings />} />
-        <Route path="integrations" element={<Integrations />} />
-        <Route path="agency" element={<Agency />} />
-        <Route path="website" element={<WebsiteMgr />} />
-        <Route path="compliance" element={<Compliance />} />
-        <Route path="expenses" element={<Expenses />} />
-        <Route path="waitlist" element={<Waitlist />} />
-        <Route path="missed-calls" element={<MissedCalls />} />
-        <Route path="intake" element={<IntakeAdmin />} />
-        <Route path="lab-tracker" element={<LabTracker />} />
-        <Route path="prescriptions" element={<Prescriptions />} />
-        <Route path="clinical-notes" element={<ClinicalNotes />} />
-        <Route path="consents" element={<Consents />} />
-        <Route path="blog" element={<BlogAdmin />} />
+        <Route path="audit" element={<RequireRole roles={R.audit}><Audit /></RequireRole>} />
+        <Route path="patients" element={<RequireRole roles={R.patients}><Patients /></RequireRole>} />
+        <Route path="appointments" element={<RequireRole roles={R.appointments}><Appointments /></RequireRole>} />
+        <Route path="treatment-plans" element={<RequireRole roles={R.treatmentPlans}><TreatmentPlans /></RequireRole>} />
+        <Route path="tooth-chart" element={<RequireRole roles={R.toothChart}><ToothChart /></RequireRole>} />
+        <Route path="dentists" element={<RequireRole roles={R.dentists}><Dentists /></RequireRole>} />
+        <Route path="invoices" element={<RequireRole roles={R.invoices}><Invoices /></RequireRole>} />
+        <Route path="leads" element={<RequireRole roles={R.leads}><LeadCRM /></RequireRole>} />
+        <Route path="social" element={<RequireRole roles={R.social}><Social /></RequireRole>} />
+        <Route path="reviews" element={<RequireRole roles={R.reviews}><ReviewsAdmin /></RequireRole>} />
+        <Route path="recall" element={<RequireRole roles={R.recall}><Recall /></RequireRole>} />
+        <Route path="automations" element={<RequireRole roles={R.automations}><Automations /></RequireRole>} />
+        <Route path="ai-assistant" element={<RequireRole roles={R.aiAssistant}><AiAssistant /></RequireRole>} />
+        <Route path="tasks" element={<RequireRole roles={R.tasks}><Tasks /></RequireRole>} />
+        <Route path="whatsapp" element={<RequireRole roles={R.whatsapp}><WhatsApp /></RequireRole>} />
+        <Route path="qr-codes" element={<RequireRole roles={R.qrCodes}><QrCodes /></RequireRole>} />
+        <Route path="inventory" element={<RequireRole roles={R.inventory}><Inventory /></RequireRole>} />
+        <Route path="settings" element={<RequireRole roles={R.settings}><Settings /></RequireRole>} />
+        <Route path="integrations" element={<RequireRole roles={R.integrations}><Integrations /></RequireRole>} />
+        <Route path="agency" element={<RequireRole roles={R.agency}><Agency /></RequireRole>} />
+        <Route path="website" element={<RequireRole roles={R.website}><WebsiteMgr /></RequireRole>} />
+        <Route path="compliance" element={<RequireRole roles={R.compliance}><Compliance /></RequireRole>} />
+        <Route path="expenses" element={<RequireRole roles={R.expenses}><Expenses /></RequireRole>} />
+        <Route path="waitlist" element={<RequireRole roles={R.waitlist}><Waitlist /></RequireRole>} />
+        <Route path="missed-calls" element={<RequireRole roles={R.missedCalls}><MissedCalls /></RequireRole>} />
+        <Route path="intake" element={<RequireRole roles={R.intake}><IntakeAdmin /></RequireRole>} />
+        <Route path="lab-tracker" element={<RequireRole roles={R.labTracker}><LabTracker /></RequireRole>} />
+        <Route path="prescriptions" element={<RequireRole roles={R.prescriptions}><Prescriptions /></RequireRole>} />
+        <Route path="clinical-notes" element={<RequireRole roles={R.clinicalNotes}><ClinicalNotes /></RequireRole>} />
+        <Route path="consents" element={<RequireRole roles={R.consents}><Consents /></RequireRole>} />
+        <Route path="blog" element={<RequireRole roles={R.blog}><BlogAdmin /></RequireRole>} />
       </Route>
       </Routes>
     </>

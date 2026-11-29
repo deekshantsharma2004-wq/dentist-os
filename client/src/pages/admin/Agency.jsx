@@ -52,7 +52,7 @@ export default function Agency() {
   }, []);
 
   // Stats
-  const totalMRR = clients.reduce((sum, c) => sum + (Number(c.mrr) || 0), 0);
+  const totalMRR = clients.filter((c) => c.status === 'Active').reduce((sum, c) => sum + (Number(c.mrr) || 0), 0);
   const activeCount = clients.filter((c) => c.status === 'Active').length;
   const trialCount = clients.filter((c) => c.status === 'Trial').length;
   const totalClients = clients.length;
