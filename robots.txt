@@ -1,0 +1,23 @@
+# SmileCraft Dental Clinic (DEMO — Dentist OS)
+# Demo URL below; replace with the clinic's real domain at go-live.
+
+User-agent: *
+Allow: /
+
+# AI search/answer bots — allowed deliberately (search bots, not training opt-out decision)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+Sitemap: https://deekshantsharma2004-wq.github.io/dentist-os/sitemap.xml
