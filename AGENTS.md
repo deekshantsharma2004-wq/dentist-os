@@ -25,7 +25,7 @@ Read this first if you are an AI agent (or human) picking up this project. It co
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS, recharts, qrcode, react-router (HashRouter) |
 | Backend | Express, JSON-file DB (`server/data/`), seeded from `server/seed.js` |
-| Demo mode | `client/src/lib/api-demo.js` — in-browser API shim mirroring `server/api.js`; data seeded from `client/src/lib/demoData.json`, persisted in localStorage key `dentos-demo-db-v10`; the staff session lives in `dentos-session-v1` |
+| Demo mode | `client/src/lib/api-demo.js` — in-browser API shim mirroring `server/api.js`; data seeded from `client/src/lib/demoData.json`, persisted in localStorage key `dentos-demo-db-v11`; the staff session lives in `dentos-session-v1` |
 
 Two build modes:
 - **Server mode:** `npm run build` + `npm start` → real Express API on :4000, site on :3000. Use for Render/Railway.

@@ -33,6 +33,7 @@ const groups = [
       { to: '/admin/leads', label: 'Lead CRM', roles: ['admin', 'front'] },
       { to: '/admin/social', label: 'Social Media', roles: ['admin'] },
       { to: '/admin/reviews', label: 'Reviews', roles: ['admin', 'front'] },
+      { to: '/admin/blog', label: 'Blog Articles', roles: ['admin', 'super'] },
       { to: '/admin/recall', label: 'Recall', roles: ['admin', 'front'] },
       { to: '/admin/waitlist', label: 'Waitlist', roles: ['admin', 'front'] },
       { to: '/admin/missed-calls', label: 'Missed-Call Log', roles: ['admin', 'front'] },

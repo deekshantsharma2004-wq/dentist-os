@@ -98,3 +98,11 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Clinic Audit page (/admin/audit) + GET /audit (server+demo): bookings this/prev month, no-show count+rate, pending invoices, recall due, lead conversion, top treatments — sab real records se, koi invented number nahi
 - ✅ LS key v9→v10 (seed me timings/faqs/offers/service photos jude)
 - Smoke: dono build PASS, server API 31/31 PASS (temp DB; real db.json untouched). Deploy nahi hua.
+
+## Blog system round (30 Nov 2026, research/39)
+- ✅ Public blog: /blog list + /blog/:slug article (answer-first format, Article JSON-LD, internal links services/booking, "jaankari hai, ilaaj dentist hi batayega" disclaimer har article par)
+- ✅ Admin Blog editor (/admin/blog, admin+super): draft create/edit, Publish sirf admin click se — auto-publish kabhi nahi; banned claims (discount/coupon/% off/guarantee/painless/100%/best/cheapest) server+demo dono par blocked; slug per-clinic unique
+- ✅ Seed: 3 draft articles (root canal dard, baccho ke daant, braces ki umar) — teeno Draft, public par kuch nahi dikhta jab tak publish na ho
+- ✅ Demo parity (api-demo.js) + server routes; LS key v10→v11
+- Smoke: dono build PASS, server API 10/10 PASS (temp DB; real db.json untouched). Deploy nahi hua.
+- ⬜ Weekly draft automation — sirf plan (research/39), cron founder haan ke baad

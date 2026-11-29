@@ -10,6 +10,7 @@ const nav = [
   { to: '/services', label: 'Services' },
   { to: '/team', label: 'Our Team' },
   { to: '/reviews', label: 'Reviews' },
+  { to: '/blog', label: 'Articles' },
   { to: '/contact', label: 'Contact' }
 ];
 
@@ -162,6 +163,7 @@ export default function PublicLayout() {
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/services">Services</Link></li>
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/team">Our Team</Link></li>
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/reviews">Reviews</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/blog">Articles</Link></li>
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/contact">Contact</Link></li>
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/portal">Patient Portal</Link></li>
             </ul>

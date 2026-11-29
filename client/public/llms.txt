@@ -21,6 +21,10 @@
 - Wisdom Tooth Extraction — ₹3,500
 - Kids' Dentistry — ₹600
 
+## Articles
+- Dental health articles (information only, no diagnosis): https://deekshantsharma2004-wq.github.io/dentist-os/#/blog
+- Articles are written by the clinic team and published only after dentist/admin approval.
+
 ## Booking
 - Book online: https://deekshantsharma2004-wq.github.io/dentist-os/#/book
 - Price is shown before confirming. Payment is at the clinic.

@@ -7,7 +7,7 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v10'; // bumped 2026-11-29: admin-control seed (timings/faqs/offers/service photos) — old browsers re-seed
+const LS_KEY = 'dentos-demo-db-v11'; // bumped 2026-11-30: blog system seed (3 draft articles) — old browsers re-seed
 const PUBLIC_TENANT = 1; // the clinic that owns the public website
 
 function clone(o) {
@@ -118,7 +118,8 @@ const TABLES = [
   'tasks', 'inventory', 'automations', 'recall', 'socialPosts', 'tenants', 'staff',
   'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
   'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
-  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks'
+  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks',
+  'blogPosts'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old localStorage db
@@ -642,6 +643,41 @@ function portalRegister(body) {
   return { patient: clone(patient) };
 }
 
+// ---- Blog (SEO/GEO/AEO articles — draft-first, admin publishes, never auto) ----
+// Mirrors server/api.js. Content rules: no banned claims (NDC-safe), slug
+// unique per clinic, status only draft|published.
+const BLOG_BANNED_RE = /(discount|coupon|%\s*off|guarantee|painless|100%|best dentist|cheapest)/i;
+const BLOG_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function blogSlugify(title) {
+  return String(title || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+}
+
+function validateBlogPost(clean, existingId) {
+  // Returns error string or null; mutates clean into safe shape.
+  const title = String(clean.title || '').trim().slice(0, 160);
+  if (!title) return 'Blog: title is required.';
+  clean.title = title;
+  let slug = String(clean.slug || '').trim().toLowerCase();
+  if (!slug) slug = blogSlugify(title);
+  if (!BLOG_SLUG_RE.test(slug)) return 'Blog: slug must be lowercase letters, numbers and hyphens.';
+  clean.slug = slug;
+  clean.excerpt = String(clean.excerpt || '').slice(0, 400);
+  clean.body = String(clean.body || '').slice(0, 20000);
+  if (!clean.body.trim()) return 'Blog: article body is required.';
+  clean.author = String(clean.author || 'Clinic Team').slice(0, 80);
+  clean.serviceName = String(clean.serviceName || '').slice(0, 120);
+  clean.tags = Array.isArray(clean.tags) ? clean.tags.map((t) => String(t).slice(0, 40)).filter(Boolean).slice(0, 8) : [];
+  if (clean.status !== undefined && !['draft', 'published'].includes(clean.status)) return 'Blog: status must be draft or published.';
+  if (BLOG_BANNED_RE.test(`${clean.title} ${clean.excerpt} ${clean.body}`)) {
+    return 'Blog: discount/coupon/% off/guarantee/painless/100%/best/cheapest claims are banned in articles (advertising rules).';
+  }
+  const t = tid() ?? PUBLIC_TENANT;
+  const dup = sc(db.blogPosts, t).some((p) => p.slug === slug && String(p.id) !== String(existingId || ''));
+  if (dup) return 'Blog: this slug is already used by another article.';
+  return null;
+}
+
 function routeGet(path) {
   const [p, q] = path.split('?');
   const params = new URLSearchParams(q || '');
@@ -701,11 +737,19 @@ function routeGet(path) {
   }
   if (p === '/slots') return getSlots(params);
 
+  // Public blog article by slug — published only, tenant 1 (before generic id route)
+  if (parts.length === 2 && parts[0] === 'blogPosts' && (!s || !s.staff)) {
+    const post = sc(db.blogPosts, PUBLIC_TENANT).find((p) => p.slug === parts[1] && p.status === 'published');
+    if (!post) throw err(404, 'Article not found.');
+    return clone(post);
+  }
+
   if (parts.length === 1 && TABLES.includes(parts[0])) {
     const table = parts[0];
     if (!s || !s.staff) {
       // Unauthenticated: only the public read-view of tenant 1 is exposed.
       if (table === 'reviews') return clone(sc(db.reviews, PUBLIC_TENANT).filter((r) => r.status === 'published'));
+      if (table === 'blogPosts') return clone(sc(db.blogPosts, PUBLIC_TENANT).filter((p) => p.status === 'published').sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''))));
       if (PUBLIC_TABLES.has(table)) return clone(sc(db[table], PUBLIC_TENANT));
       throw err(401, 'Please sign in.');
     }
@@ -1174,6 +1218,14 @@ function routePost(path, body) {
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
       clean.amount = amt;
     }
+    if (parts[0] === 'blogPosts') {
+      const bErr = validateBlogPost(clean, null);
+      if (bErr) throw err(400, bErr);
+      clean.status = clean.status || 'draft'; // never auto-publish on create unless admin explicitly chose Published
+      clean.publishedAt = clean.status === 'published' ? new Date().toISOString() : null;
+      clean.createdAt = new Date().toISOString();
+      clean.updatedAt = clean.createdAt;
+    }
     const item = {
       id: nextId(), created_date: new Date().toISOString(),
       ...(TENANT_TABLES.has(parts[0]) ? { tenantId: tid() || PUBLIC_TENANT } : {}),
@@ -1263,6 +1315,17 @@ function routePut(path, body) {
       const amt = Number(patch.amount);
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
       patch.amount = amt;
+    }
+    if (parts[0] === 'blogPosts') {
+      const merged = { ...arr[i], ...patch };
+      const bErr = validateBlogPost(merged, arr[i].id);
+      if (bErr) throw err(400, bErr);
+      patch.title = merged.title; patch.slug = merged.slug; patch.excerpt = merged.excerpt;
+      patch.body = merged.body; patch.author = merged.author; patch.serviceName = merged.serviceName; patch.tags = merged.tags;
+      if (patch.status !== undefined) patch.status = merged.status;
+      if (merged.status === 'published' && !arr[i].publishedAt) patch.publishedAt = new Date().toISOString();
+      if (merged.status === 'draft') patch.publishedAt = arr[i].publishedAt || null;
+      patch.updatedAt = new Date().toISOString();
     }
     arr[i] = { ...arr[i], ...patch };
     persist();

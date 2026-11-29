@@ -47,7 +47,8 @@ const TABLES = [
   'tasks', 'inventory', 'automations', 'recall', 'socialPosts', 'tenants', 'staff',
   'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
   'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
-  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks'
+  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks',
+  'blogPosts'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old db.json
@@ -1239,6 +1240,52 @@ function applyInvoicePlan(body) {
   return null;
 }
 
+// ---- Blog (SEO/GEO/AEO articles — draft-first, admin publishes, never auto) ----
+// Mirrors client/src/lib/api-demo.js validateBlogPost().
+const BLOG_BANNED_RE = /(discount|coupon|%\s*off|guarantee|painless|100%|best dentist|cheapest)/i;
+const BLOG_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function blogSlugify(title) {
+  return String(title || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+}
+
+function validateBlogPost(req, clean, existingId) {
+  const title = String(clean.title || '').trim().slice(0, 160);
+  if (!title) return 'Blog: title is required.';
+  clean.title = title;
+  let slug = String(clean.slug || '').trim().toLowerCase();
+  if (!slug) slug = blogSlugify(title);
+  if (!BLOG_SLUG_RE.test(slug)) return 'Blog: slug must be lowercase letters, numbers and hyphens.';
+  clean.slug = slug;
+  clean.excerpt = String(clean.excerpt || '').slice(0, 400);
+  clean.body = String(clean.body || '').slice(0, 20000);
+  if (!clean.body.trim()) return 'Blog: article body is required.';
+  clean.author = String(clean.author || 'Clinic Team').slice(0, 80);
+  clean.serviceName = String(clean.serviceName || '').slice(0, 120);
+  clean.tags = Array.isArray(clean.tags) ? clean.tags.map((t) => String(t).slice(0, 40)).filter(Boolean).slice(0, 8) : [];
+  if (clean.status !== undefined && !['draft', 'published'].includes(clean.status)) return 'Blog: status must be draft or published.';
+  if (BLOG_BANNED_RE.test(`${clean.title} ${clean.excerpt} ${clean.body}`)) {
+    return 'Blog: discount/coupon/% off/guarantee/painless/100%/best/cheapest claims are banned in articles (advertising rules).';
+  }
+  const t = tid(req) ?? PUBLIC_TENANT;
+  const dup = sc(db.blogPosts, t).some((p) => p.slug === slug && String(p.id) !== String(existingId || ''));
+  if (dup) return 'Blog: this slug is already used by another article.';
+  return null;
+}
+
+// Public blog article by slug — published only, tenant 1 (before generic CRUD)
+router.get('/blogPosts/:slug', (req, res) => {
+  const s = staff(req);
+  if (s) {
+    const item = sc(db.blogPosts, tid(req)).find((p) => String(p.id) === req.params.slug || p.slug === req.params.slug);
+    if (!item) return res.status(404).json({ error: 'Not found' });
+    return res.json(item);
+  }
+  const post = sc(db.blogPosts, PUBLIC_TENANT).find((p) => p.slug === req.params.slug && p.status === 'published');
+  if (!post) return res.status(404).json({ error: 'Article not found.' });
+  res.json(post);
+});
+
 // ---- Generic CRUD (tenant-scoped) ----
 TABLES.forEach((t) => {
   router.get('/' + t, (req, res) => {
@@ -1246,6 +1293,7 @@ TABLES.forEach((t) => {
     if (!s) {
       // Unauthenticated: only the public read-view of tenant 1 is exposed.
       if (t === 'reviews') return res.json(sc(db.reviews, PUBLIC_TENANT).filter((r) => r.status === 'published'));
+      if (t === 'blogPosts') return res.json(sc(db.blogPosts, PUBLIC_TENANT).filter((p) => p.status === 'published').sort((a, b) => String(b.publishedAt || '').localeCompare(String(a.publishedAt || ''))));
       if (PUBLIC_TABLES.has(t)) return res.json(sc(db[t], PUBLIC_TENANT));
       return res.status(401).json({ error: 'Please sign in.' });
     }
@@ -1293,6 +1341,14 @@ TABLES.forEach((t) => {
       if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid expense amount.' });
       body.amount = amt;
     }
+    if (t === 'blogPosts') {
+      const bErr = validateBlogPost(req, body, null);
+      if (bErr) return res.status(400).json({ error: bErr });
+      body.status = body.status || 'draft';
+      body.publishedAt = body.status === 'published' ? new Date().toISOString() : null;
+      body.createdAt = new Date().toISOString();
+      body.updatedAt = body.createdAt;
+    }
     const stamp = TENANT_TABLES.has(t) ? { tenantId: tid(req) || PUBLIC_TENANT } : {};
     const item = { id: nextId(), created_date: new Date().toISOString(), ...stamp, ...body };
     db[t].push(item);
@@ -1335,6 +1391,17 @@ TABLES.forEach((t) => {
       const amt = Number(body.amount);
       if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid expense amount.' });
       body.amount = amt;
+    }
+    if (t === 'blogPosts') {
+      const merged = { ...arr[i], ...body };
+      const bErr = validateBlogPost(req, merged, arr[i].id);
+      if (bErr) return res.status(400).json({ error: bErr });
+      body.title = merged.title; body.slug = merged.slug; body.excerpt = merged.excerpt;
+      body.body = merged.body; body.author = merged.author; body.serviceName = merged.serviceName; body.tags = merged.tags;
+      if (body.status !== undefined) body.status = merged.status;
+      if (merged.status === 'published' && !arr[i].publishedAt) body.publishedAt = new Date().toISOString();
+      if (merged.status === 'draft') body.publishedAt = arr[i].publishedAt || null;
+      body.updatedAt = new Date().toISOString();
     }
     arr[i] = { ...arr[i], ...body };
     save();

@@ -41,6 +41,9 @@ import Waitlist from './pages/admin/Waitlist.jsx';
 import MissedCalls from './pages/admin/MissedCalls.jsx';
 import IntakeAdmin from './pages/admin/IntakeAdmin.jsx';
 import Intake from './pages/public/Intake.jsx';
+import Blog from './pages/public/Blog.jsx';
+import BlogPost from './pages/public/BlogPost.jsx';
+import BlogAdmin from './pages/admin/BlogAdmin.jsx';
 import LabTracker from './pages/admin/LabTracker.jsx';
 import Prescriptions from './pages/admin/Prescriptions.jsx';
 import ClinicalNotes from './pages/admin/ClinicalNotes.jsx';
@@ -83,6 +86,8 @@ export default function App() {
         <Route path="/cookies" element={<Legal />} />
         <Route path="/data-rights" element={<DataRights />} />
         <Route path="/intake" element={<Intake />} />
+        <Route path="/blog" element={<Blog />} />
+        <Route path="/blog/:slug" element={<BlogPost />} />
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
@@ -116,6 +121,7 @@ export default function App() {
         <Route path="prescriptions" element={<Prescriptions />} />
         <Route path="clinical-notes" element={<ClinicalNotes />} />
         <Route path="consents" element={<Consents />} />
+        <Route path="blog" element={<BlogAdmin />} />
       </Route>
       </Routes>
     </>

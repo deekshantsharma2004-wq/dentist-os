@@ -8,7 +8,7 @@
   "phone": "+91 98765 43210",
   "email": "contact@smilecraftdental.com",
   "hours": "09:00 - 18:00",
-  "daysOpen": "Mon \u2013 Sat",
+  "daysOpen": "Mon – Sat",
   "services": [
    {
     "name": "Cleanings & Polishing",
@@ -96,7 +96,7 @@
   "faqs": [
    {
     "q": "How do I book an appointment?",
-    "a": "Tap Book Now, choose a treatment, pick a dentist and a time slot, and confirm. You will see the price before you confirm \u2014 no surprises later."
+    "a": "Tap Book Now, choose a treatment, pick a dentist and a time slot, and confirm. You will see the price before you confirm — no surprises later."
    },
    {
     "q": "Will I know the cost before treatment starts?",
@@ -104,15 +104,15 @@
    },
    {
     "q": "What are the clinic hours?",
-    "a": "Monday to Saturday, 09:00 \u2013 18:00. Slots are shown live on the booking page, so you only see times that are actually free."
+    "a": "Monday to Saturday, 09:00 – 18:00. Slots are shown live on the booking page, so you only see times that are actually free."
    },
    {
     "q": "How do reminders work?",
-    "a": "After booking, the clinic sends your confirmation and a reminder before your visit. In this demo, messages are simulated \u2014 a real clinic connects its own WhatsApp number."
+    "a": "After booking, the clinic sends your confirmation and a reminder before your visit. In this demo, messages are simulated — a real clinic connects its own WhatsApp number."
    },
    {
     "q": "Is this a real clinic website?",
-    "a": "This is a demo clinic (SmileCraft, sample data) built to show how the system works. Photos are licensed stock photos marked DEMO \u2014 a real clinic replaces them with its own."
+    "a": "This is a demo clinic (SmileCraft, sample data) built to show how the system works. Photos are licensed stock photos marked DEMO — a real clinic replaces them with its own."
    }
   ]
  },
@@ -122,7 +122,7 @@
    "name": "Dr. Ananya Rao",
    "specialty": "General Dentistry",
    "rating": 4.9,
-   "days": "Mon \u2013 Sat",
+   "days": "Mon – Sat",
    "bio": "10+ years of experience in family and cosmetic dentistry. Known for her gentle, comfort-first approach.",
    "image": null,
    "tenantId": 1
@@ -152,8 +152,8 @@
    "name": "Dr. Rohit Menon",
    "specialty": "Pediatric Dentistry",
    "rating": 4.8,
-   "days": "Mon \u2013 Sat",
-   "bio": "Makes dental visits fun for kids \u2014 from first checkups to cavity care.",
+   "days": "Mon – Sat",
+   "bio": "Makes dental visits fun for kids — from first checkups to cavity care.",
    "image": null,
    "tenantId": 1
   },
@@ -162,7 +162,7 @@
    "tenantId": 2,
    "name": "Dr. Vikram Malhotra",
    "specialty": "Orthodontics",
-   "days": "Mon \u2013 Sat",
+   "days": "Mon – Sat",
    "email": "vikram@citydent.com",
    "phone": "9845000022"
   }
@@ -191,7 +191,7 @@
    "gender": "Female",
    "lastVisit": "2026-11-12",
    "status": "Active",
-   "notes": "Invisalign patient \u2014 tray 4.",
+   "notes": "Invisalign patient — tray 4.",
    "tenantId": 1,
    "allergies": "",
    "medicalHistory": "Type 2 diabetes (controlled)"
@@ -247,7 +247,7 @@
    "gender": "Male",
    "lastVisit": "2026-10-28",
    "status": "Active",
-   "notes": "Implant \u2014 tooth 46.",
+   "notes": "Implant — tooth 46.",
    "tenantId": 1,
    "allergies": "",
    "medicalHistory": ""
@@ -303,7 +303,7 @@
    "gender": "Female",
    "lastVisit": "2026-11-04",
    "status": "Active",
-   "notes": "College student \u2014 prefers Sat slots.",
+   "notes": "College student — prefers Sat slots.",
    "tenantId": 1,
    "allergies": "",
    "medicalHistory": ""
@@ -934,7 +934,7 @@
    "id": 3,
    "name": "Birthday Wishes",
    "trigger": "Patient birthday",
-   "action": "Send WhatsApp birthday wish (no discount \u2014 NDC rule)",
+   "action": "Send WhatsApp birthday wish (no discount — NDC rule)",
    "active": true,
    "executions": 0,
    "lastRun": "Never",
@@ -1061,7 +1061,7 @@
   {
    "id": 1,
    "platform": "Instagram",
-   "content": "Behind the scenes at SmileCraft \u2014 meet our sterilization-first operatory setup! #dentalsafety #bengaluru",
+   "content": "Behind the scenes at SmileCraft — meet our sterilization-first operatory setup! #dentalsafety #bengaluru",
    "scheduledDate": "2026-11-20",
    "status": "published",
    "likes": 132,
@@ -1070,7 +1070,7 @@
   {
    "id": 2,
    "platform": "Facebook",
-   "content": "Invisalign special this month \u2014 free consultation + scan. Book now!",
+   "content": "Invisalign special this month — free consultation + scan. Book now!",
    "scheduledDate": "2026-11-22",
    "status": "published",
    "likes": 87,
@@ -1079,7 +1079,7 @@
   {
    "id": 3,
    "platform": "WhatsApp",
-   "content": "Free consultation week at SmileCraft \u2014 Sep 7 to Sep 12. Reply to book.",
+   "content": "Free consultation week at SmileCraft — Sep 7 to Sep 12. Reply to book.",
    "scheduledDate": "2026-11-28",
    "status": "scheduled",
    "likes": 0,
@@ -1109,7 +1109,7 @@
     },
     {
      "from": "clinic",
-     "text": "Hello Anjali! Implants start at \u20b945,000 including the crown. Shall I book a consultation with Dr. Meera?",
+     "text": "Hello Anjali! Implants start at ₹45,000 including the crown. Shall I book a consultation with Dr. Meera?",
      "time": "2026-11-25 14:35"
     },
     {
@@ -1147,7 +1147,7 @@
    "messages": [
     {
      "from": "patient",
-     "text": "Got my cleaning done, thanks! \ud83d\ude01",
+     "text": "Got my cleaning done, thanks! 😁",
      "time": "2026-11-04 13:00"
     },
     {
@@ -1229,7 +1229,7 @@
     "phone": "+91 98765 43210",
     "email": "contact@smilecraftdental.com",
     "hours": "09:00 - 18:00",
-    "daysOpen": "Mon \u2013 Sat",
+    "daysOpen": "Mon – Sat",
     "services": [
      {
       "name": "Cleanings & Polishing",
@@ -1305,12 +1305,12 @@
     "clinicName": "WhiteField Family Dental",
     "tagline": "Gentle family dentistry for WhiteField",
     "heroTitle": "Whole-Family Dental Care",
-    "heroSubtitle": "From kids\u2019 first checkups to smile makeovers \u2014 trusted family dentistry in WhiteField.",
+    "heroSubtitle": "From kids’ first checkups to smile makeovers — trusted family dentistry in WhiteField.",
     "address": "88 WhiteField Main Road, Bengaluru 560066",
     "phone": "+91 98765 43210",
     "email": "contact@smilecraftdental.com",
     "hours": "09:00 - 18:00",
-    "daysOpen": "Mon \u2013 Sat",
+    "daysOpen": "Mon – Sat",
     "services": [
      {
       "name": "Cleanings & Polishing",
@@ -1471,7 +1471,7 @@
    "dentistId": 1,
    "date": "2026-11-26",
    "diagnosis": "Demo: reversible pulpitis",
-   "medicines": "Paracetamol 650mg \u2014 1 tablet twice daily after food for 3 days",
+   "medicines": "Paracetamol 650mg — 1 tablet twice daily after food for 3 days",
    "advice": "Demo advice. Avoid very hot food.",
    "status": "Approved",
    "approvedBy": "Dr. Ananya Rao",
@@ -1520,7 +1520,7 @@
    "amount": 6000,
    "status": "Sent",
    "approvedAt": "",
-   "notes": "Demo estimate \u2014 factual fees only",
+   "notes": "Demo estimate — factual fees only",
    "created_date": "2026-11-29"
   }
  ],
@@ -1606,7 +1606,7 @@
    "phone": "9876543210",
    "calledAt": "2026-11-29 09:12",
    "status": "New",
-   "note": "Clinic closed hours call \u2014 entered by hand from phone log"
+   "note": "Clinic closed hours call — entered by hand from phone log"
   },
   {
    "id": 2,
@@ -1615,8 +1615,67 @@
    "phone": "9812345678",
    "calledAt": "2026-11-29 11:40",
    "status": "New",
-   "note": "Asked about braces cost \u2014 entered by hand"
+   "note": "Asked about braces cost — entered by hand"
   }
  ],
- "paymentLinks": []
+ "paymentLinks": [],
+ "blogPosts": [
+  {
+   "id": 9001,
+   "tenantId": 1,
+   "slug": "root-canal-me-dard-hota-hai-kya",
+   "title": "Root Canal Me Dard Hota Hai Kya? Sach Samjhiye",
+   "excerpt": "Root canal ka naam sunte hi dard ka dar lagta hai. Asliyat ye hai ki ilaaj ke dauraan daant ko sunn (numb) kiya jata hai — is article me poori baat simple shabdon me samjhai gayi hai.",
+   "body": "Short answer: root canal ke dauraan daant aur aas-paas ka hissa sunn kar diya jata hai, isliye ilaaj ke samay dard mehsoos nahi hona chahiye. Ilaaj ke baad 1-2 din halki si soreness ho sakti hai, jo aam taur par khud kam ho jati hai.\n\n## Root canal kab karna padta hai?\nJab daant ke andar ki nas (pulp) tak infection pahunch jata hai — gehri cavity, daant tootna, ya purani chot ki wajah se. Aise me daant ko nikaalne ke bajaye root canal karke use bachaya ja sakta hai.\n\n## Ilaaj me kya hota hai?\n- Pehle X-ray se daant ki haalat dekhi jati hai\n- Daant ko sunn kiya jata hai\n- Andar ka infected hissa saaf karke seal kiya jata hai\n- Zaroorat ho to upar crown lagaya jata hai taaki daant majboot rahe\n\n## Ilaaj ke baad kya dhyaan rakhein?\n- Us side se sakht cheez na chabayein jab tak crown na lage\n- Dentist ki di hui dawa time par lein\n- Zyada dard ya sujan ho to clinic ko turant batayein\n\nHar daant ki haalat alag hoti hai — aapke daant me root canal chahiye ya koi aur ilaaj, ye sirf jaanch ke baad dentist hi bata sakta hai.",
+   "author": "SmileCraft Dental Team",
+   "tags": [
+    "root canal",
+    "dard",
+    "ilaaj"
+   ],
+   "serviceName": "Root Canal Treatment",
+   "status": "draft",
+   "publishedAt": null,
+   "createdAt": "2026-11-30T10:00:00.000Z",
+   "updatedAt": "2026-11-30T10:00:00.000Z"
+  },
+  {
+   "id": 9002,
+   "tenantId": 1,
+   "slug": "baccho-ke-daant-kab-dikhayein-dentist-ko",
+   "title": "Baccho Ke Daant: Pehla Dental Checkup Kab Karayein?",
+   "excerpt": "Bacche ka pehla dental checkup pehle daant ke saath ya 1 saal ki umar tak ho jana chahiye. Jaanein doodh ke daanton ki dekhbhal kyun zaroori hai.",
+   "body": "Short answer: bacche ka pehla dental checkup pehla daant aane par ya 1 saal ki umar tak — jo pehle ho — kara lena chahiye. Isse baccha dentist se darna nahi seekhta aur chhoti samasyayein jaldi pakdi jati hain.\n\n## Doodh ke daant kyun zaroori hain?\n- Ye khana chabane aur bolna seekhne me madad karte hain\n- Ye permanent daanton ke liye jagah banaye rakhte hain\n- Inme cavity ho to dard aur infection ho sakta hai\n\n## Ghar par dekhbhal kaise karein?\n- Din me 2 baar, subah aur sone se pehle, soft brush se safai\n- Meethi cheezein aur bottle se doodh sone ke time kam rakhein\n- Har 6 mahine me ek checkup ki aadat banayein\n\n## Dentist ko turant kab dikhayein?\n- Daant me kaala nishan ya chhed dikhe\n- Baccha khana chabane me takleef bataye\n- Daant toot jaye ya gir jaye (chot lage)\n\nHar baccha alag hota hai — aapke bacche ke liye sahi salah jaanch ke baad dentist hi de sakta hai.",
+   "author": "SmileCraft Dental Team",
+   "tags": [
+    "bacche",
+    "kids dentistry",
+    "checkup"
+   ],
+   "serviceName": "Kids' Dentistry",
+   "status": "draft",
+   "publishedAt": null,
+   "createdAt": "2026-11-30T10:05:00.000Z",
+   "updatedAt": "2026-11-30T10:05:00.000Z"
+  },
+  {
+   "id": 9003,
+   "tenantId": 1,
+   "slug": "braces-ki-sahi-umar-kya-hai",
+   "title": "Braces Ki Sahi Umar Kya Hai? Bacche Aur Bade Dono Ke Liye",
+   "excerpt": "Braces ke liye sabse aam umar 10-14 saal hai, lekin bade bhi braces karwa sakte hain. Jaanein kab jaanch karani chahiye.",
+   "body": "Short answer: braces ke liye sabse aam umar 10 se 14 saal ke beech hoti hai, kyunki is umar me jabda badh raha hota hai. Lekin iska matlab ye nahi ki bade braces nahi karwa sakte — sehatmand daant aur masoode hon to bade bhi karwa sakte hain.\n\n## Baccho ke liye sahi samay kab hai?\n- 7 saal ki umar ke aas-paas pehli orthodontic jaanch ki salah di jati hai\n- Ilaaj aam taur par tab shuru hota hai jab zyadaatar permanent daant aa jayein\n- Jaldi jaanch se kuch samasyayein asaan ho sakti hain\n\n## Bado ke liye kya options hain?\n- Metal braces — sabse aam aur majboot option\n- Ceramic braces — daant ke rang se milte-julte\n- Clear aligners — lagbhag dikhte nahi, nikaale ja sakte hain\n\n## Ilaaj me kitna samay lagta hai?\nYe har case par nirbhar karta hai — aam taur par kuch mahino se 2 saal tak. Sahi samay jaanch aur plan ke baad hi pata chalta hai.\n\nAapke ya aapke bacche ke liye kaunsa option sahi hai, ye jaanch ke baad dentist hi bata sakta hai.",
+   "author": "SmileCraft Dental Team",
+   "tags": [
+    "braces",
+    "aligners",
+    "umar"
+   ],
+   "serviceName": "Braces",
+   "status": "draft",
+   "publishedAt": null,
+   "createdAt": "2026-11-30T10:10:00.000Z",
+   "updatedAt": "2026-11-30T10:10:00.000Z"
+  }
+ ]
 }
