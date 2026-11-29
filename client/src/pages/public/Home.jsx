@@ -93,13 +93,16 @@ export default function Home() {
   const gallery = [
     { src: DEMO_PHOTOS.room, alt: 'Modern dental treatment room with chair and equipment (demo stock photo)', label: 'Treatment room' },
     { src: DEMO_PHOTOS.exam, alt: 'Dentist examining a patient in a dental chair (demo stock photo)', label: 'Check-up in progress' },
-    { src: DEMO_PHOTOS.consult, alt: 'Dentist discussing treatment shade with a smiling patient (demo stock photo)', label: 'Plan explained first' }
+    { src: DEMO_PHOTOS.consult, alt: 'Dentist discussing treatment shade with a smiling patient (demo stock photo)', label: 'Plan explained first' },
+    { src: DEMO_PHOTOS.female, alt: 'Dentist in protective gear ready for treatment (demo stock photo)', label: 'Careful, step by step' },
+    { src: DEMO_PHOTOS.sitting, alt: 'Dentist seated beside a patient in the clinic (demo stock photo)', label: 'Your questions answered' },
+    { src: DEMO_PHOTOS.checkup, alt: 'Dental check-up with mirror and probe (demo stock photo)', label: 'Complete check-up' }
   ];
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-3 md:py-6 space-y-6 md:space-y-10">
       {/* Hero — real licensed stock photo, clearly a demo clinic */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-5 sm:px-6 md:py-10">
+      <section className="hero-glow relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-5 sm:px-6 md:py-10">
         <div className="mx-auto grid max-w-6xl items-center gap-6 md:gap-8 md:grid-cols-2">
           <Reveal className="space-y-4 text-center md:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
@@ -116,8 +119,8 @@ export default function Home() {
               <Button size="lg" variant="outline" onClick={() => navigate('/services')}>Explore Services</Button>
             </div>
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 gap-y-2 pt-1 text-xs font-medium text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> Mon–Sat, 09:00–18:00</span>
-              <span className="inline-flex items-center gap-1.5"><IndianRupee className="h-3.5 w-3.5 text-primary" /> Price shown before you book</span>
+              <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> {settings?.daysOpen || 'Mon–Sat'}{settings?.hours ? `, ${settings.hours}` : ', 09:00–18:00'}</span>
+              <span className="inline-flex items-center gap-1.5"><IndianRupee className="h-3.5 w-3.5 text-primary" /> {services.some((s) => s.price == null) ? 'Prices confirmed at consultation' : 'Price shown before you book'}</span>
               <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Sterilization protocol followed</span>
             </div>
           </Reveal>
@@ -137,7 +140,7 @@ export default function Home() {
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium">
                 <span className="inline-flex items-center gap-1.5"><Stethoscope className="h-3.5 w-3.5 text-primary" /> Choose treatment</span>
                 <span className="inline-flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5 text-primary" /> Pick a slot</span>
-                <span className="inline-flex items-center gap-1.5"><ClipboardCheck className="h-3.5 w-3.5 text-primary" /> See price first</span>
+                <span className="inline-flex items-center gap-1.5"><ClipboardCheck className="h-3.5 w-3.5 text-primary" /> {services.some((s) => s.price == null) ? 'Estimate before treatment' : 'See price first'}</span>
                 <span className="inline-flex items-center gap-1.5"><MessageCircle className="h-3.5 w-3.5 text-primary" /> Get reminded</span>
               </div>
             </div>
@@ -225,7 +228,7 @@ export default function Home() {
           <h2 className="text-2xl md:text-3xl font-bold">Inside the Clinic</h2>
           <p className="text-sm text-muted-foreground">Demo photos — a real clinic replaces these with its own.</p>
         </Reveal>
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {gallery.map((g, i) => (
             <Reveal key={g.label} delay={i * 80}>
               <figure className="img-zoom relative rounded-2xl shadow-md ring-1 ring-border/60">

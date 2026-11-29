@@ -7,7 +7,7 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v15'; // bumped 2026-11-30: Anupama personalized tenant (id 4) added — old browsers re-seed
+const LS_KEY = 'dentos-demo-db-v16'; // bumped 2026-11-30: Anupama branded round (logo/theme/content/timings) — old browsers re-seed
 // The clinic that owns the public website. Default tenant 1 (SmileCraft).
 // Personalized pitch demos: open the demo with ?clinic=<slug> (e.g.
 // ?clinic=anupama) — the public site then serves that tenant and the choice
@@ -455,6 +455,15 @@ function validateSettingsPatch(patch) {
       return { error: 'Announcement text cannot contain discount, coupon, % off, guarantee, painless or 100% claims (advertising rules).' };
     }
     patch.offersText = txt;
+  }
+  if (patch.phones !== undefined) {
+    if (!Array.isArray(patch.phones)) return { error: 'Phones must be a list.' };
+    patch.phones = patch.phones.slice(0, 5).map((x) => String(x || '').slice(0, 30).trim()).filter(Boolean);
+  }
+  if (patch.googleReviewsUrl !== undefined) {
+    const u = String(patch.googleReviewsUrl || '').slice(0, 500).trim();
+    if (u && !/^https:\/\//i.test(u)) return { error: 'Google reviews link must start with https://' };
+    patch.googleReviewsUrl = u;
   }
   if (patch.services !== undefined) {
     if (!Array.isArray(patch.services)) return { error: 'Services must be a list.' };

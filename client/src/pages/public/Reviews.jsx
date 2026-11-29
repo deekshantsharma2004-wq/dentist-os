@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/utils';
-import { Button, Card, Avatar, StarRating, Modal, Input, Textarea } from '../../components/ui';
+import { Button, Card, Avatar, StarRating, Modal, Input, Textarea, LoadingSkeleton, EmptyState } from '../../components/ui';
 import { usePageMeta } from '../../lib/seo';
 
 export default function Reviews() {
@@ -10,6 +10,7 @@ export default function Reviews() {
   const [loading, setLoading] = useState(true);
   const [showTestimonials, setShowTestimonials] = useState(true);
   const [clinicName, setClinicName] = useState('SmileCraft Dental Clinic');
+  const [googleReviewsUrl, setGoogleReviewsUrl] = useState('');
   const [openModal, setOpenModal] = useState(false);
 
   const [form, setForm] = useState({ name: '', phone: '', rating: 5, text: '' });
@@ -34,6 +35,7 @@ export default function Reviews() {
       .then((data) => {
         if (data && data.showTestimonials === false) setShowTestimonials(false);
         if (data?.clinicName) setClinicName(data.clinicName);
+        if (data?.googleReviewsUrl) setGoogleReviewsUrl(data.googleReviewsUrl);
       })
       .catch(() => {});
   }, []);
@@ -146,9 +148,9 @@ export default function Reviews() {
       {showTestimonials && (
       <div className="space-y-4">
         {loading ? (
-          <div className="text-center py-12 text-sm text-muted-foreground">Loading reviews...</div>
+          <LoadingSkeleton rows={3} />
         ) : publishedReviews.length === 0 ? (
-          <div className="text-center py-12 text-sm text-muted-foreground">No reviews yet. Be the first to leave one!</div>
+          <EmptyState title="No reviews published yet" subtitle="Reviews appear here after the clinic moderates them. You can also read reviews on Google." action={googleReviewsUrl ? <a href={googleReviewsUrl} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary underline">Read reviews on Google</a> : <span className="text-xs text-muted-foreground">Google reviews link will be added by the clinic.</span>} />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {publishedReviews.map((rev) => (

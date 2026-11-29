@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone, MessageCircle } from 'lucide-react';
 import { api } from '../lib/api';
-import { setSiteName } from '../lib/seo';
+import { setSiteName, setClinicSchema } from '../lib/seo';
+import ClinicLogo from './ClinicLogo';
 import { OfflineBanner } from './ui';
 
 // Patient-facing nav only — conversion first. Staff Login / Patient Portal /
@@ -27,7 +28,19 @@ export default function PublicLayout() {
   useEffect(() => {
     let isMounted = true;
     api.get('/settings')
-      .then((data) => { if (isMounted && data) { setSiteSettings(data); setSiteName(data.clinicName); } })
+      .then((data) => {
+        if (isMounted && data) {
+          setSiteSettings(data);
+          setSiteName(data.clinicName, data.city);
+          setClinicSchema(data);
+          // Per-tenant brand theme (CSS variables): Anupama = red logo + pink
+          // family. Other tenants without brandTheme keep the default tokens.
+          const root = document.documentElement;
+          if (data.brandTheme) {
+            for (const [k, v] of Object.entries(data.brandTheme)) root.style.setProperty(`--${k}`, v);
+          }
+        }
+      })
       .catch(() => {});
     return () => { isMounted = false; };
   }, []);
@@ -63,11 +76,8 @@ export default function PublicLayout() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur safe-top">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link to="/" className="flex min-h-[44px] items-center gap-2" onClick={closeMenu}>
-            <span className="rounded-full bg-primary/10 p-2">
-              <HeartPulse className="h-5 w-5 text-primary" />
-            </span>
-            <span className="text-base font-bold sm:text-lg">{clinicName}</span>
+          <Link to="/" className="flex min-h-[44px] items-center gap-2" onClick={closeMenu} aria-label={clinicName}>
+            <ClinicLogo settings={siteSettings} />
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             {visibleNav.map((n) => (
@@ -132,7 +142,7 @@ export default function PublicLayout() {
       )}
 
       <OfflineBanner />
-      <main className="flex-1 pb-20 md:pb-0">
+      <main key={pathname} className="page-enter flex-1 pb-20 md:pb-0">
         <Outlet />
       </main>
 
@@ -169,15 +179,15 @@ export default function PublicLayout() {
       <footer className="border-t bg-card safe-bottom pb-24 md:pb-0">
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 md:gap-6 md:py-8 md:grid-cols-3">
           <div>
-            <p className="flex items-center gap-2 font-semibold">
-              <HeartPulse className="h-5 w-5 text-primary" /> {clinicName}
-            </p>
+            <ClinicLogo settings={siteSettings} compact />
             <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {clinicAddress}
             </p>
-            <a href={clinicTelHref} className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-              <Phone className="h-4 w-4" /> {clinicPhone}
-            </a>
+            {(Array.isArray(siteSettings?.phones) && siteSettings.phones.length ? siteSettings.phones : [clinicPhone]).map((p) => (
+              <a key={p} href={'tel:+' + String(p).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91')} className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
+                <Phone className="h-4 w-4" /> {p}
+              </a>
+            ))}
             {waHref && (
               <a href={waHref} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
                 <MessageCircle className="h-4 w-4" /> Chat on WhatsApp

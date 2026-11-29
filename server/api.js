@@ -326,6 +326,15 @@ function validateSettingsPatch(patch) {
     }
     patch.offersText = txt;
   }
+  if (patch.phones !== undefined) {
+    if (!Array.isArray(patch.phones)) return { error: 'Phones must be a list.' };
+    patch.phones = patch.phones.slice(0, 5).map((x) => String(x || '').slice(0, 30).trim()).filter(Boolean);
+  }
+  if (patch.googleReviewsUrl !== undefined) {
+    const u = String(patch.googleReviewsUrl || '').slice(0, 500).trim();
+    if (u && !/^https:\/\//i.test(u)) return { error: 'Google reviews link must start with https://' };
+    patch.googleReviewsUrl = u;
+  }
   if (patch.services !== undefined) {
     if (!Array.isArray(patch.services)) return { error: 'Services must be a list.' };
     patch.services = patch.services.slice(0, 40).map((s) => ({

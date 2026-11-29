@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatServicePrice, hasPrice } from '../../lib/utils';
-import { Button, Card } from '../../components/ui';
+import { Button, Card, LoadingSkeleton, EmptyState } from '../../components/ui';
 import { Reveal, SafeImg, asset } from '../../lib/motion';
 import { getServicePhoto } from '../../lib/servicePhotos';
 import { usePageMeta } from '../../lib/seo';
@@ -49,7 +49,7 @@ export default function Services() {
       </Reveal>
 
       {loading ? (
-        <div className="text-center py-10 text-sm text-muted-foreground">Loading services...</div>
+        <LoadingSkeleton rows={3} />
       ) : !showServices ? (
         <div className="text-center py-10 text-sm text-muted-foreground">
           Our treatment list is being updated. Please call the clinic for current treatments and prices.

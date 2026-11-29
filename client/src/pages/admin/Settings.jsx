@@ -145,7 +145,8 @@ export default function Settings() {
       const updatedServices = [...(prev.services || [])];
       updatedServices[index] = {
         ...updatedServices[index],
-        [field]: field === 'price' ? Number(value) || 0 : value
+        // Blank price stays null = "Price on consultation" (never ₹0).
+        [field]: field === 'price' ? (value === '' || value === null ? null : Number(value) || 0) : value
       };
       return { ...prev, services: updatedServices };
     });
@@ -274,6 +275,28 @@ export default function Settings() {
                 value={settings.phone}
                 onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
                 placeholder="+91 98765 43210"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Extra Phone Numbers (comma se alag — website footer/contact me dikhenge)
+              </label>
+              <Input
+                value={(settings.phones || []).join(', ')}
+                onChange={(e) => setSettings({ ...settings, phones: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })}
+                placeholder="+91 79763 46051, +91 95717 50906"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Google Reviews Link (clinic apna Google review link yahan paste kare)
+              </label>
+              <Input
+                value={settings.googleReviewsUrl || ''}
+                onChange={(e) => setSettings({ ...settings, googleReviewsUrl: e.target.value })}
+                placeholder="https://g.page/r/... (khali = placeholder note dikhega)"
               />
             </div>
 

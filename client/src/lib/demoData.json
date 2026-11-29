@@ -178,10 +178,10 @@
   {
    "id": 6,
    "name": "Dr. Anupama Soni",
-   "specialty": "Endodontics & Cosmetic Dentistry",
+   "specialty": "Endodontist — Smile Designing & Facial Aesthetics",
    "rating": null,
    "days": "Mon – Sat",
-   "bio": "BDS, MDS (Conservative Dentistry & Endodontics) — MDS Gold Medalist. 20+ years of practice in Jaipur, covering root canal treatment, smile designing and facial aesthetics (Botox, fillers, PRP, thread lifts). Mrs India 2018 and Mrs Asia International 2018-19; runs the Spread Smile Foundation for community dental camps.",
+   "bio": "BDS (2004), MDS in Endodontics (2007) — MDS Gold Medalist. Practice in Jaipur covering root canal treatment, smile designing and facial aesthetics (Botox, fillers, PRP, thread lift). Mrs Asia International and Mrs India 2018-19.",
    "image": null,
    "tenantId": 4,
    "sharePercent": 0
@@ -1411,17 +1411,17 @@
    "status": "Trial",
    "since": "2026-11-30",
    "renewal": "2026-12-30",
-   "brandColor": "330 60% 42%",
+   "brandColor": "0 72% 42%",
    "settings": {
     "clinicName": "Dr Anupama's Dental & Facial Aesthetics",
     "tagline": "Dental care and facial aesthetics in Vaishali Nagar, Jaipur",
-    "heroTitle": "Your smile and skin, planned by the doctor herself",
-    "heroSubtitle": "Dental and facial aesthetics care by Dr. Anupama Soni (MDS Gold Medalist) at Vaishali Nagar, Jaipur. Treatment explained clearly before you decide.",
-    "address": "D-145, Opp. INOX, Behind Power House, Amrapali Marg, Vaishali Nagar, Jaipur 302021",
+    "heroTitle": "Dental and facial aesthetics, planned by the doctor herself",
+    "heroSubtitle": "Care by Dr. Anupama Soni — BDS (2004), MDS in Endodontics (2007), MDS Gold Medalist — at Medispa, Vaishali Nagar, Jaipur. Every treatment is explained clearly before you decide.",
+    "address": "Medispa, D-145, Behind Power House, Amrapali Circle, Vaishali Nagar, Jaipur 302021",
     "phone": "+91 79763 46051",
-    "email": "",
-    "hours": "09:00 - 18:00",
-    "daysOpen": "Mon – Sat",
+    "email": "dranupamasoni@gmail.com",
+    "hours": "10:00 AM – 1:30 PM, 5:00 – 7:00 PM",
+    "daysOpen": "Mon – Sat (Sunday closed)",
     "services": [
      {
       "name": "Consultation & Check-up",
@@ -1509,9 +1509,9 @@
       "desc": "Laser treatments for skin concerns, selected after assessment of your skin type."
      },
      {
-      "name": "Permanent Makeup",
+      "name": "Micropigmentation (Brows & Lips)",
       "price": null,
-      "desc": "Permanent makeup (micropigmentation) for brows and lips, with shade discussed before the procedure."
+      "desc": "Micropigmentation for brows and lips, with shade discussed with you before the procedure. How long it lasts is explained at consultation."
      }
     ],
     "goals": {
@@ -1527,11 +1527,11 @@
      "reviews": 0
     },
     "timings": {
-     "openTime": "09:00",
-     "closeTime": "18:00",
+     "openTime": "10:00",
+     "closeTime": "19:00",
      "slotMinutes": 45,
-     "lunchStart": "13:00",
-     "lunchEnd": "14:00",
+     "lunchStart": "13:30",
+     "lunchEnd": "17:00",
      "closedWeekdays": [
       0
      ]
@@ -1545,26 +1545,56 @@
     "faqs": [
      {
       "q": "How do I book an appointment?",
-      "a": "Tap Book Now, choose a treatment, pick a date and time slot, and confirm. The clinic will confirm your appointment on call or WhatsApp."
+      "a": "Tap Book Now, choose a treatment, pick a date and a free time slot, and confirm. The clinic confirms your appointment on call or WhatsApp."
      },
      {
-      "q": "What will my treatment cost?",
-      "a": "Prices are confirmed at consultation, after the doctor examines you. You get a clear estimate before any treatment begins — you approve it first."
+      "q": "What are the clinic hours?",
+      "a": "Monday to Saturday, 10:00 AM – 1:30 PM and 5:00 – 7:00 PM. The clinic is closed on Sundays. The booking page only shows slots in these hours."
+     },
+     {
+      "q": "Where is the clinic?",
+      "a": "Medispa, D-145, Behind Power House, Amrapali Circle, Vaishali Nagar, Jaipur 302021."
      },
      {
       "q": "Who will treat me?",
-      "a": "Dr. Anupama Soni — BDS, MDS (Conservative Dentistry & Endodontics), MDS Gold Medalist, with 20+ years of practice in Jaipur."
+      "a": "Dr. Anupama Soni — BDS (2004), MDS in Endodontics (2007), MDS Gold Medalist. Her practice covers root canal treatment, smile designing, Botox, fillers, PRP and thread lift."
      },
      {
-      "q": "Do you treat both dental and skin concerns?",
-      "a": "Yes. The clinic offers dental treatments (root canal, smile designing, aligners and more) and facial aesthetics (Botox, fillers, PRP, HydraFacial and more). Suitability is assessed at consultation."
+      "q": "What will my treatment cost?",
+      "a": "Prices are confirmed at consultation, after the doctor examines you. You receive a clear estimate before any treatment begins, and you approve it first."
+     },
+     {
+      "q": "Do you offer both dental and facial treatments?",
+      "a": "Yes. Dental care includes root canal treatment, smile designing and clear aligners. Facial aesthetics includes Botox, dermal fillers, PRP therapy and HydraFacial. Suitability is assessed at consultation."
+     },
+     {
+      "q": "How can I reach the clinic on WhatsApp?",
+      "a": "Tap the WhatsApp button on this page — it opens a chat with the clinic number +91 79763 46051 in your own WhatsApp."
      },
      {
       "q": "Is this the clinic's official website?",
       "a": "This is a preview website prepared for Dr Anupama's Dental & Facial Aesthetics to show how online booking and clinic information will look. Photos marked DEMO are stock photos — the clinic's own photos will replace them."
      }
     ],
-    "whatsapp": "+91 79763 46051"
+    "whatsapp": "+91 79763 46051",
+    "phones": [
+     "+91 79763 46051",
+     "+91 95717 50906",
+     "+91 87640 60028"
+    ],
+    "logoText1": "Dr Anupama's",
+    "logoText2": "Dental & Facial Aesthetics",
+    "logoIcon": "tooth-profile",
+    "brandTheme": {
+     "primary": "0 72% 42%",
+     "ring": "0 72% 42%",
+     "accent": "340 80% 95%",
+     "secondary": "340 60% 97%",
+     "background": "340 70% 98.5%"
+    },
+    "googleReviewsUrl": "",
+    "googleReviewsNote": "Google reviews link to be added by the clinic in Admin Settings.",
+    "city": "Jaipur"
    }
   }
  ],

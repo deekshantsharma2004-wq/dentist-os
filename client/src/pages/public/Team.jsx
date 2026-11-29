@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Card, Avatar, Badge } from '../../components/ui';
+import { Card, Avatar, Badge, LoadingSkeleton } from '../../components/ui';
 import { Reveal, SafeImg, asset } from '../../lib/motion';
 import { Calendar } from 'lucide-react';
 import { usePageMeta } from '../../lib/seo';
@@ -62,7 +62,7 @@ export default function Team() {
       </Reveal>
 
       {loading ? (
-        <div className="text-center py-12 text-sm text-muted-foreground">Loading dentists...</div>
+        <LoadingSkeleton rows={3} />
       ) : !showTeam ? (
         <div className="text-center py-12 text-sm text-muted-foreground">
           Our team page is being updated. Please call the clinic to know which dentist is available.

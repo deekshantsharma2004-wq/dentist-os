@@ -26,7 +26,11 @@ export default function Contact() {
   const showContact = settings?.showContact !== false;
   const address = settings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
   const phone = settings?.phone || '+91 98765 43210';
-  const email = settings?.email || 'contact@smilecraft.com';
+  const phones = Array.isArray(settings?.phones) && settings.phones.length ? settings.phones : [phone];
+  // WhatsApp link: digits only (wa.me breaks with + or hyphens — audit fix).
+  const waDigits = String(settings?.whatsapp || phone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
+  const waHref = waDigits.length >= 12 ? `https://wa.me/${waDigits}?text=${encodeURIComponent('Hello, I want to book a dental appointment.')}` : null;
+  const email = settings?.email || '';
   const hours = settings?.hours || '09:00 - 18:00';
   const daysOpen = settings?.daysOpen || 'Mon – Sat';
 
@@ -95,7 +99,14 @@ export default function Contact() {
               </div>
               <div>
                 <p className="text-xs font-medium text-muted-foreground">Phone</p>
-                <p className="text-sm font-semibold">{phone}</p>
+                {phones.map((p) => (
+                  <a key={p} href={'tel:+' + String(p).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91')} className="block text-sm font-semibold hover:text-primary">{p}</a>
+                ))}
+                {waHref && (
+                  <a href={waHref} target="_blank" rel="noreferrer" className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-primary">
+                    Chat on WhatsApp
+                  </a>
+                )}
               </div>
             </div>
 
@@ -105,7 +116,7 @@ export default function Contact() {
               </div>
               <div>
                 <p className="text-xs font-medium text-muted-foreground">Email</p>
-                <p className="text-sm font-semibold">{email}</p>
+                {email ? <a href={`mailto:${email}`} className="text-sm font-semibold hover:text-primary">{email}</a> : <p className="text-sm font-semibold">—</p>}
               </div>
             </div>
 
