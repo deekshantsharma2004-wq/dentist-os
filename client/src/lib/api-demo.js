@@ -274,6 +274,9 @@ function roleAllowed(table, action, role) {
 function roleGate(table, action, role) {
   if (!roleAllowed(table, action, role)) throw err(403, 'Your role does not have access to this section. Ask the clinic admin.');
 }
+function requireRole(roles, role) {
+  if (!roles.includes(role)) throw err(403, 'Your role does not have access to this section. Ask the clinic admin.');
+}
 
 const SOFT_DELETE_TABLES = new Set(['patients', 'appointments', 'invoices', 'prescriptions', 'consents', 'estimates', 'treatmentPlans', 'clinicalNotes', 'expenses', 'leads']);
 const isDeleted = (x) => !!(x && x.deletedAt);
@@ -1035,7 +1038,7 @@ function routeGet(path) {
       throw err(401, 'Please sign in.');
     }
     if (SUPER_TABLES.has(table)) requireSuper();
-    if (table === 'staff') requireRole(['admin', 'super']);
+    if (table === 'staff') requireRole(['admin', 'super'], s.staff.role);
     roleGate(table, 'read', s.staff.role);
     if (table === 'staff') return clone(sc(db.staff).map(stripSecrets));
     if (table === 'tenants') return clone(db.tenants);
@@ -1047,7 +1050,7 @@ function routeGet(path) {
   if (parts.length === 2 && TABLES.includes(parts[0])) {
     const st = staff();
     if (SUPER_TABLES.has(parts[0])) requireSuper();
-    if (parts[0] === 'staff') requireRole(['admin', 'super']);
+    if (parts[0] === 'staff') requireRole(['admin', 'super'], st.staff.role);
     roleGate(parts[0], 'read', st.staff.role);
     const list = sc(db[parts[0]]);
     const item = list.find((x) => String(x.id) === parts[1]);
@@ -1548,7 +1551,7 @@ function routePost(path, body) {
   if (parts.length === 1 && TABLES.includes(parts[0])) {
     const st = staff();
     if (SUPER_TABLES.has(parts[0])) requireSuper();
-    if (parts[0] === 'staff') requireRole(['admin', 'super']);
+    if (parts[0] === 'staff') requireRole(['admin', 'super'], st.staff.role);
     if (TENANT_TABLES.has(parts[0]) && tid() === null) {
       throw err(400, 'Pick a clinic first.');
     }
