@@ -12,7 +12,7 @@ PRD, Architecture, Rules, Phases (this folder). **PRD ✅ · Architecture ✅ ·
 Landing, Services, Team, Reviews, Contact, footer/header, mobile layout.
 
 ## Phase 2 — Booking wizard ✅
-6-step wizard, slot engine (45-min, lunch break, booked-slot lockout), validation on every step, quick-pick date chips, IST dates.
+3-step wizard (Treatment / Date & Time / Details & Confirm — reduced from 6 on 2026-11-29), slot engine (45-min, lunch break, booked-slot lockout), validation on every step, quick-pick date chips, IST dates. ScrollToTop on route change (2026-11-29 UI fix round).
 *Remaining punch-list: confirm-screen service row check, seed phones → 10-digit consistency (see Phase 8).*
 
 ## Phase 3 — Patient portal ✅
