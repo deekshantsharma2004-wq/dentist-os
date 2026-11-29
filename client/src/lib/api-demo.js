@@ -7,7 +7,7 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v3';
+const LS_KEY = 'dentos-demo-db-v9'; // bumped 2026-11-29: bot drafts/logs + automation keys seed — old browsers re-seed
 const PUBLIC_TENANT = 1; // the clinic that owns the public website
 
 function clone(o) {
@@ -20,10 +20,15 @@ try {
   db = raw ? JSON.parse(raw) : clone(dbSeed);
   db.legalRequests = db.legalRequests || [];
   db.securityIncidents = db.securityIncidents || [];
+  db.botDrafts = db.botDrafts || [];
+  db.botLogs = db.botLogs || [];
+  db.automations = (db.automations || []).filter((r) => !/discount|coupon|offer|%\s*off/i.test(`${r.name || ''} ${r.trigger || ''} ${r.action || ''}`));
 } catch (e) {
   db = clone(dbSeed);
   db.legalRequests = [];
   db.securityIncidents = [];
+  db.botDrafts = [];
+  db.botLogs = [];
 }
 
 function persist() {
@@ -111,9 +116,12 @@ function err(status, message) {
 const TABLES = [
   'patients', 'dentists', 'appointments', 'treatmentPlans', 'invoices', 'leads', 'reviews',
   'tasks', 'inventory', 'automations', 'recall', 'socialPosts', 'tenants', 'staff',
-  'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents'
+  'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
+  'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
+  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
+for (const t of TABLES) db[t] = db[t] || []; // new tables on old localStorage db
 const SUPER_TABLES = new Set(['tenants', 'staff']);
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']); // readable without a session
 
@@ -164,7 +172,21 @@ function login(body) {
   );
   if (!user || !password || user.password !== password) throw err(401, 'Invalid email or password.');
   const tenant = db.tenants.find((t) => t.id === user.tenantId) || null;
-  return { staff: stripSecrets(user), tenant };
+  // Demo mode never forces a password change (one-click demo); server mode does.
+  return { staff: stripSecrets(user), tenant, mustChangePassword: false };
+}
+
+function changePassword(body) {
+  const { currentPassword, newPassword } = body || {};
+  const s = getSession();
+  const user = s && db.staff.find((u) => String(u.id) === String(s.staff.id));
+  if (!user) throw err(401, 'Please sign in.');
+  if (!newPassword || String(newPassword).length < 8) throw err(400, 'New password must be at least 8 characters.');
+  if (user.password !== currentPassword) throw err(401, 'Current password is incorrect.');
+  user.password = String(newPassword);
+  user.mustChangePassword = false;
+  persist();
+  return { ok: true, staff: stripSecrets(user) };
 }
 
 function pName(id, t) {
@@ -460,6 +482,17 @@ function routeGet(path) {
     staff();
     return clone(getDashboard());
   }
+  if (p === '/bot/drafts') {
+    staff();
+    const status = params.get('status') || '';
+    let rows = sc(db.botDrafts);
+    if (status) rows = rows.filter((d) => d.status === status);
+    return clone(rows.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+  }
+  if (p === '/bot/logs') {
+    staff();
+    return clone(sc(db.botLogs).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+  }
   if (p === '/integrations') {
     const st = staff();
     const t = tid();
@@ -577,8 +610,335 @@ function sendWhatsApp(body) {
   return { message: clone(message), simulated: true };
 }
 
+// ---- Money/Ops (mirrors server/api.js) ----
+const EMI_MONTHS_ALLOWED = new Set([2, 3, 4, 6, 9, 12]);
+function buildEmiSchedule(amount, months, startIso) {
+  const total = Math.round(Number(amount) || 0);
+  const base = Math.floor(total / months);
+  const out = [];
+  const [y, m, d] = String(startIso || todayISO()).slice(0, 10).split('-').map(Number);
+  for (let i = 0; i < months; i++) {
+    const dt = new Date(Date.UTC(y, m - 1 + i, d));
+    out.push({ n: i + 1, dueDate: dt.toISOString().slice(0, 10), amount: i === months - 1 ? total - base * (months - 1) : base, status: 'Pending' });
+  }
+  return out;
+}
+function applyInvoicePlan(body) {
+  if (body.paymentPlan === undefined) return;
+  if (!['Full', 'EMI'].includes(body.paymentPlan)) throw err(400, 'Invalid payment plan. Use Full or EMI.');
+  if (body.paymentPlan === 'EMI') {
+    const months = Number(body.emiMonths);
+    if (!EMI_MONTHS_ALLOWED.has(months)) throw err(400, 'EMI months must be one of 2, 3, 4, 6, 9, 12.');
+    body.emiMonths = months;
+    if (body.amount !== undefined) body.emiSchedule = buildEmiSchedule(body.amount, months, body.date);
+  } else { body.emiMonths = null; body.emiSchedule = []; }
+}
+function createIntake(body) {
+  const { name, phone, email, age, gender, chiefComplaint, allergies, medicalHistory, consentGiven } = body || {};
+  if (!name || !phone) throw err(400, 'Name and phone are required.');
+  if (consentGiven !== true) throw err(400, 'Please accept the privacy notice to continue.');
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedPhone) throw err(400, 'Please enter a valid 10-digit Indian mobile number.');
+  const submission = {
+    id: nextId(), tenantId: PUBLIC_TENANT, name: String(name).slice(0, 80), phone: normalizedPhone,
+    email: String(email || '').slice(0, 120),
+    age: age === undefined || age === null || age === '' ? null : Number(age) || null,
+    gender: String(gender || '').slice(0, 20),
+    chiefComplaint: String(chiefComplaint || '').slice(0, 1000),
+    allergies: String(allergies || '').slice(0, 500),
+    medicalHistory: String(medicalHistory || '').slice(0, 1000),
+    status: 'New', createdAt: new Date().toISOString()
+  };
+  db.intakeSubmissions.push(submission);
+  let patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === normalizedPhone);
+  if (!patient) {
+    patient = { id: nextId(), tenantId: PUBLIC_TENANT, name: submission.name, phone: normalizedPhone, email: submission.email, age: submission.age, gender: submission.gender, lastVisit: todayISO(), status: 'Active', notes: '' };
+    db.patients.push(patient);
+  }
+  patient.allergies = submission.allergies;
+  patient.medicalHistory = submission.medicalHistory;
+  patient.chiefComplaint = submission.chiefComplaint;
+  patient.intakeCompletedAt = submission.createdAt;
+  submission.patientId = patient.id;
+  db.consentLogs = db.consentLogs || [];
+  db.consentLogs.push({ id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient.id, scope: 'service', consentType: 'intake_privacy_notice', purpose: 'Online intake form before visit', policyVersion: BOOKING_CONSENT_VERSION, source: 'public_intake', capturedAt: submission.createdAt });
+  persist();
+  return { ok: true, intakeId: submission.id, message: 'Thank you. The clinic has received your details.' };
+}
+function slotOpenForTenant(tenantId, date, time, dentistId) {
+  return !sc(db.appointments, tenantId).some((a) =>
+    a.date === date && a.time === time
+    && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())
+    && (a.dentistId == null || dentistId == null || String(a.dentistId) === String(dentistId))
+  );
+}
+function generateWaitlistOffers() {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const today = todayISO();
+  const cancelled = sc(db.appointments, t)
+    .filter((a) => String(a.status || '').toLowerCase() === 'cancelled' && isIsoDate(a.date) && a.date >= today)
+    .sort((a, b) => String(a.date + a.time).localeCompare(String(b.date + b.time)));
+  const waiting = sc(db.waitlist, t)
+    .filter((w) => String(w.status || 'Waiting') === 'Waiting')
+    .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
+  const created = [];
+  for (const appt of cancelled) {
+    if (!slotOpenForTenant(t, appt.date, appt.time, appt.dentistId)) continue;
+    const match = waiting.find((w) =>
+      (!w.preferredDate || w.preferredDate === appt.date) &&
+      !created.some((o) => String(o.waitlistId) === String(w.id)) &&
+      !(db.waitlistOffers || []).some((o) => String(o.waitlistId) === String(w.id) && o.date === appt.date && o.time === appt.time && ['PendingApproval', 'Approved'].includes(o.status))
+    );
+    if (!match) continue;
+    const offer = { id: nextId(), tenantId: t, waitlistId: match.id, patientId: match.patientId || null, name: match.name || '', phone: match.phone || '', service: match.service || appt.procedure || '', cancelledAppointmentId: appt.id, date: appt.date, time: appt.time, dentistId: appt.dentistId || null, status: 'PendingApproval', createdAt: new Date().toISOString() };
+    db.waitlistOffers.push(offer);
+    created.push(offer);
+  }
+  if (created.length) persist();
+  return { ok: true, offers: clone(created), note: 'Offers are drafts for staff approval. Nothing was sent to any patient.' };
+}
+function approveWaitlistOffer(id) {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const offer = sc(db.waitlistOffers, t).find((x) => String(x.id) === String(id));
+  if (!offer) throw err(404, 'Offer not found.');
+  if (offer.status !== 'PendingApproval') throw err(400, 'This offer is no longer pending.');
+  if (!slotOpenForTenant(t, offer.date, offer.time, offer.dentistId)) {
+    offer.status = 'Expired'; persist();
+    throw err(409, 'That slot has just been booked. The offer was closed.');
+  }
+  let patient = offer.patientId ? sc(db.patients, t).find((p) => String(p.id) === String(offer.patientId)) : null;
+  if (!patient && offer.phone) patient = sc(db.patients, t).find((p) => p.phone === normalizePhone(offer.phone));
+  if (!patient) throw err(400, 'Patient record not found for this waitlist entry. Add the patient first.');
+  const appt = { id: nextId(), tenantId: t, patientId: patient.id, dentistId: offer.dentistId || null, date: offer.date, time: offer.time, type: 'checkup', procedure: String(offer.service || 'checkup').slice(0, 120), fee: 0, status: 'Scheduled', source: 'waitlist' };
+  db.appointments.push(appt);
+  offer.status = 'Approved'; offer.appointmentId = appt.id;
+  const entry = sc(db.waitlist, t).find((w) => String(w.id) === String(offer.waitlistId));
+  if (entry) entry.status = 'Booked';
+  persist();
+  return { ok: true, appointment: { id: appt.id, date: appt.date, time: appt.time, status: appt.status } };
+}
+function rejectWaitlistOffer(id) {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const offer = sc(db.waitlistOffers, t).find((x) => String(x.id) === String(id));
+  if (!offer) throw err(404, 'Offer not found.');
+  offer.status = 'Rejected'; persist();
+  return { ok: true };
+}
+function createCallbackTask(id) {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const call = sc(db.missedCalls, t).find((x) => String(x.id) === String(id));
+  if (!call) throw err(404, 'Missed-call entry not found.');
+  if (call.taskId) throw err(400, 'A callback task already exists for this entry.');
+  const task = { id: nextId(), tenantId: t, created_date: new Date().toISOString(), title: `Callback missed call: ${call.name || 'Unknown'} (${call.phone || ''})`, assignee: 'Reception', due: todayISO(), status: 'pending', source: 'missed-call', missedCallId: call.id };
+  db.tasks.push(task);
+  call.status = 'CallbackScheduled'; call.taskId = task.id;
+  persist();
+  return { ok: true, task: { id: task.id, title: task.title, status: task.status } };
+}
+function createPaymentLink(id) {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const invoice = sc(db.invoices, t).find((x) => String(x.id) === String(id));
+  if (!invoice) throw err(404, 'Invoice not found.');
+  if (String(invoice.status || '').toLowerCase() === 'paid') throw err(400, 'This invoice is already paid.');
+  const tn = (db.tenants || []).find((x) => String(x.id) === String(t));
+  const cfg = (tn && tn.integrations && tn.integrations.razorpay && tn.integrations.razorpay.config) || {};
+  if (!cfg.keyId || !cfg.keySecret) {
+    throw err(503, 'Razorpay is not configured. The clinic must complete its own Razorpay KYC and add its Key ID + Key Secret under Admin → Integrations. No payment link was created.');
+  }
+  // Demo mode has no backend and must never hold gateway secrets in the browser.
+  throw err(503, 'Payment links need the server build with the clinic Razorpay keys. Demo mode cannot create real payment links. No link was created and the invoice is unchanged.');
+}
+
+// ---- WhatsApp bot mirror (server/bot.js) — demo parity ----
+// Draft-only: classify + Hinglish draft into approval queue. Demo sends are
+// simulated, and only after a human approves. Keep in sync with server/bot.js.
+const BOT_BANNED = [/painless/i, /\bbest\b/i, /no\.?\s*1\b/i, /100\s*%/, /guarantee/i, /miracle/i, /discount/i, /offer/i, /\bfree\b/i, /before[-\s]?after/i];
+const BOT_MEDICAL = [/dard|pain|toothache|swelling|sujan|bleed|khoon|fever|bukhar/i, /dawa|medicine|tablet|antibiotic|painkiller|dose/i, /root canal lagega|extraction hoga|diagnos/i, /emergency|accident|toot gaya|broken tooth|chot/i];
+const BOT_RULES = {
+  appointment_reminder: { category: 'utility', sendMode: 'direct', flow: 'reminder' },
+  recall_nudge: { category: 'marketing', sendMode: 'approval', flow: 'recall' },
+  birthday_wish: { category: 'marketing', sendMode: 'approval', flow: 'enquiry' },
+  new_lead_welcome: { category: 'marketing', sendMode: 'approval', flow: 'enquiry' },
+  post_treatment: { category: 'utility', sendMode: 'approval', flow: 'post-treatment' },
+  review_request: { category: 'marketing', sendMode: 'approval', flow: 'review-ask' },
+  no_show_recovery: { category: 'utility', sendMode: 'approval', flow: 'booking' },
+  payment_reminder: { category: 'utility', sendMode: 'approval', flow: 'enquiry' },
+  new_patient_onboarding: { category: 'marketing', sendMode: 'approval', flow: 'enquiry' },
+  monthly_report: { category: 'utility', sendMode: 'internal', flow: null }
+};
+function botClassify(text) {
+  const t = String(text || '').trim();
+  if (/^(stop|unsubscribe|opt[- ]?out)$/i.test(t)) return { flow: 'opt-out', escalate: false };
+  if (BOT_MEDICAL.some((re) => re.test(t))) return { flow: 'medical-escalation', escalate: true };
+  if (/price|cost|charge|kitna|fees|daam|rate/i.test(t)) return { flow: 'price-info', escalate: false };
+  if (/book|appointment|slot|time|kal|aaj|tomorrow|today|visit/i.test(t)) return { flow: 'booking', escalate: false };
+  if (/review|feedback|anubhav|experience/i.test(t)) return { flow: 'review-ask', escalate: false };
+  return { flow: 'enquiry', escalate: false };
+}
+function botDraftText(flow, clinic, patientName, settings, inboundText) {
+  const name = String(patientName || '').trim().split(/\s+/)[0] || 'ji';
+  const hours = settings.hours || '09:00 - 18:00';
+  if (flow === 'price-info') {
+    const t = String(inboundText || '').toLowerCase();
+    const svc = (settings.services || []).find((s) => t.includes(String(s.name || '').toLowerCase().split(' ')[0]));
+    if (svc && Number(svc.price) > 0) {
+      const lo = Math.max(100, Math.round(Number(svc.price) * 0.8 / 100) * 100);
+      const hi = Math.round(Number(svc.price) * 1.25 / 100) * 100;
+      return `Namaste ${name} ji, ${clinic} se bol raha hoon. ${svc.name} aam taur par ₹${lo.toLocaleString('en-IN')}–₹${hi.toLocaleString('en-IN')} ke beech hota hai. Sahi daam doctor checkup ke baad hi bata payenge kyunki har case alag hota hai. Agar aap chahein to main checkup ka time dekh doon?`;
+    }
+    return `Namaste ${name} ji, ${clinic} se bol raha hoon. Daam treatment par nirbhar karta hai, isliye sahi jaankari checkup ke baad hi milti hai. Agar aap chahein to main checkup ka time dekh doon?`;
+  }
+  if (flow === 'booking') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Clinic ${hours} (IST) khula rehta hai. Aap kaunsa din aur samay pasand karenge? Main team se confirm karke aapko batata hoon.`;
+  if (flow === 'review-ask') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Aapka anubhav kaisa raha? Agar aap Google par apna anubhav share karna chahein to main link bhej doon?`;
+  if (flow === 'medical-escalation') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Aapki takleef samajh sakta hoon — is par sahi salah doctor hi de payenge, main team ko abhi batata hoon. Agar takleef zyada hai to kripya clinic ko call kijiye.`;
+  if (flow === 'post-treatment') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Aap kaisa mehsoos kar rahe hain? Koi takleef ho to bataiye, main team ko bata doonga.`;
+  if (flow === 'reminder') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Aapki appointment ki yaad dila raha hoon. Samay badalna ho to yahin bata dijiye.`;
+  if (flow === 'recall') return `Namaste ${name} ji, ${clinic} se bol raha hoon. Aapka checkup due hai. Agar aap chahein to main samay dekh doon?`;
+  return `Namaste ${name} ji, ${clinic} se bol raha hoon. Main clinic ki team ka assistant hoon. Bataiye, main aapki kya madad kar sakta hoon?`;
+}
+function createBotDraftDemo({ patient, phone, inboundText, source, flowOverride, categoryOverride }) {
+  const settings = tenantSettings(PUBLIC_TENANT);
+  const cls = flowOverride ? { flow: flowOverride, escalate: flowOverride === 'medical-escalation' } : botClassify(inboundText);
+  const text = botDraftText(cls.flow, settings.clinicName || 'clinic', patient?.name || '', settings, inboundText);
+  const blocked = BOT_BANNED.some((re) => re.test(text));
+  const draft = {
+    id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient?.id || null, phone,
+    flow: cls.flow, escalate: !!cls.escalate, source: source || 'manual',
+    inbound: String(inboundText || '').slice(0, 1000), draftText: blocked ? null : text,
+    blocked, category: categoryOverride || (cls.flow === 'recall' || cls.flow === 'review-ask' ? 'marketing' : 'utility'),
+    status: blocked ? 'blocked' : 'pending', createdAt: new Date().toISOString(), decidedAt: null, decidedBy: null, messageId: null, sendError: null
+  };
+  db.botDrafts.push(draft);
+  db.botLogs.push({ id: nextId(), tenantId: PUBLIC_TENANT, phone, patientId: draft.patientId, flow: cls.flow, inbound: draft.inbound, draftId: draft.id, outcome: blocked ? 'blocked' : 'draft-pending', createdAt: draft.createdAt });
+  return draft;
+}
+function botDraftCreate(body) {
+  staff();
+  const phone = normalizePhone(body?.phone);
+  const text = String(body?.text || '').trim();
+  if (!phone) throw err(400, 'A valid 10-digit Indian mobile number is required.');
+  if (!text) throw err(400, 'Inbound message text is required.');
+  if (/^(stop|unsubscribe|opt[- ]?out)$/i.test(text)) throw err(400, 'STOP is an opt-out, not a draft.');
+  const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === phone);
+  const draft = createBotDraftDemo({ patient, phone, inboundText: text, source: 'manual' });
+  persist();
+  return { draft: clone(draft) };
+}
+function botDraftApprove(id, body) {
+  const st = staff();
+  const draft = db.botDrafts.find((d) => String(d.id) === String(id));
+  if (!draft) throw err(404, 'Draft not found.');
+  if (draft.status !== 'pending') throw err(400, `Draft is already ${draft.status}.`);
+  const text = (typeof body?.editedText === 'string' && body.editedText.trim()) || draft.draftText;
+  if (!text) throw err(400, 'No draft text to send.');
+  if (BOT_BANNED.some((re) => re.test(text))) throw err(400, 'Message contains a banned word/claim. Edit it before approving.');
+  const sent = sendWhatsApp({ phone: draft.phone, patientId: draft.patientId, text, category: draft.category });
+  draft.status = 'sent'; draft.messageId = sent.message.id; draft.sentText = text;
+  draft.decidedAt = new Date().toISOString(); draft.decidedBy = st.staff.email || 'staff';
+  db.botLogs.push({ id: nextId(), tenantId: PUBLIC_TENANT, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'approved-sent-simulated', createdAt: draft.decidedAt });
+  persist();
+  return { draft: clone(draft), simulated: true };
+}
+function botDraftReject(id) {
+  const st = staff();
+  const draft = db.botDrafts.find((d) => String(d.id) === String(id));
+  if (!draft) throw err(404, 'Draft not found.');
+  if (draft.status !== 'pending') throw err(400, `Draft is already ${draft.status}.`);
+  draft.status = 'rejected'; draft.decidedAt = new Date().toISOString(); draft.decidedBy = st.staff.email || 'staff';
+  db.botLogs.push({ id: nextId(), tenantId: PUBLIC_TENANT, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'rejected', createdAt: draft.decidedAt });
+  persist();
+  return { draft: clone(draft) };
+}
+function jobsRunDemo(body) {
+  staff();
+  const { type = 'all', dryRun = false, days = 1, limit = 50 } = body || {};
+  if (!['all', 'appointment-reminders', 'recall-sends', 'automations'].includes(type)) throw err(400, "Unknown job type. Use 'appointment-reminders', 'recall-sends', 'automations' or 'all'.");
+  const today = todayISO();
+  const addDays = (n) => { const [y, m, d] = today.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const results = [];
+  const totals = { planned: 0, sent: 0, drafts: 0, tasks: 0, skipped: 0, failed: 0, processed: 0 };
+  if (type !== 'automations') {
+    const until = addDays(days);
+    const cands = [];
+    if (type !== 'recall-sends') sc(db.appointments).filter((a) => a.date >= today && a.date <= until && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())).forEach((record) => cands.push({ kind: 'appointment', record }));
+    if (type !== 'appointment-reminders') sc(db.recall || []).filter((r) => String(r.status || '').toLowerCase() !== 'sent' && r.dueDate <= today).forEach((record) => cands.push({ kind: 'recall', record }));
+    for (const { kind, record } of cands.slice(0, limit)) {
+      totals.processed += 1;
+      const patient = sc(db.patients).find((p) => String(p.id) === String(record.patientId));
+      if (!patient) { totals.skipped += 1; results.push({ kind, outcome: 'skipped', reason: 'patient-not-found' }); continue; }
+      const jobRef = kind === 'appointment' ? `appt-reminder-${record.id}` : `recall-send-${record.id}`;
+      if ((db.whatsappMessages || []).some((m) => m.jobRef === jobRef)) { totals.skipped += 1; results.push({ kind, outcome: 'skipped', reason: 'already-sent' }); continue; }
+      if (dryRun) { totals.planned += 1; results.push({ kind, outcome: 'planned', jobRef }); continue; }
+      try {
+        const sent = sendWhatsApp({ phone: patient.phone, patientId: patient.id, text: botDraftText(kind === 'appointment' ? 'reminder' : 'recall', tenantSettings(PUBLIC_TENANT).clinicName, patient.name, tenantSettings(PUBLIC_TENANT), ''), category: kind === 'appointment' ? 'utility' : 'marketing' });
+        const msg = db.whatsappMessages.find((m) => m.id === sent.message.id); if (msg) msg.jobRef = jobRef;
+        totals.sent += 1; results.push({ kind, outcome: 'sent', jobRef, simulated: true });
+      } catch (e) { totals.skipped += 1; results.push({ kind, outcome: 'skipped', reason: e.message }); }
+    }
+    if (!dryRun) persist();
+    return { ok: true, job: { type, dryRun, days, limit, ranOn: today }, totals, results, simulated: true };
+  }
+  // automations executor (demo)
+  const settings = tenantSettings(PUBLIC_TENANT);
+  for (const rule of sc(db.automations || []).filter((r) => r.active)) {
+    const def = BOT_RULES[rule.key];
+    if (!def) { totals.skipped += 1; results.push({ rule: rule.name, outcome: 'skipped', reason: 'unknown-rule-key' }); continue; }
+    if (def.sendMode === 'internal') {
+      if (!dryRun) { db.tasks.push({ id: nextId(), tenantId: PUBLIC_TENANT, title: `${rule.name}: monthly summary taiyaar karo`, status: 'Open', dueDate: today, created_date: new Date().toISOString() }); rule.executions = (rule.executions || 0) + 1; rule.lastRun = today; }
+      totals.tasks += 1; results.push({ rule: rule.name, outcome: dryRun ? 'planned' : 'task-created' }); continue;
+    }
+    const cands = [];
+    if (rule.key === 'appointment_reminder') sc(db.appointments).filter((a) => a.date === addDays(1) && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())).forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `appt-reminder-${r.id}` }));
+    else if (rule.key === 'recall_nudge') sc(db.recall || []).filter((r) => String(r.status || '').toLowerCase() !== 'sent' && r.dueDate <= today).forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `recall-send-${r.id}` }));
+    else if (rule.key === 'birthday_wish') sc(db.patients).filter((p) => String(p.dob || '').slice(5) === today.slice(5)).forEach((r) => cands.push({ record: r, patientId: r.id, ref: `birthday-${r.id}-${today.slice(0, 4)}` }));
+    else if (rule.key === 'new_lead_welcome') sc(db.leads || []).filter((l) => ['new', ''].includes(String(l.status || 'new').toLowerCase())).forEach((r) => cands.push({ record: r, patientId: null, phone: r.phone, ref: `lead-welcome-${r.id}` }));
+    else if (rule.key === 'post_treatment') sc(db.appointments).filter((a) => String(a.status || '').toLowerCase() === 'completed' && a.date === addDays(-2)).forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `post-treatment-${r.id}` }));
+    else if (rule.key === 'review_request') sc(db.appointments).filter((a) => String(a.status || '').toLowerCase() === 'completed' && a.date === addDays(-1)).forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `review-ask-${r.id}` }));
+    else if (rule.key === 'no_show_recovery') sc(db.appointments).filter((a) => ['no-show', 'no show'].includes(String(a.status || '').toLowerCase())).forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `no-show-${r.id}` }));
+    else if (rule.key === 'payment_reminder') sc(db.invoices || []).filter((i) => String(i.status || '').toLowerCase() === 'overdue').forEach((r) => cands.push({ record: r, patientId: r.patientId, ref: `payment-reminder-${r.id}` }));
+    else if (rule.key === 'new_patient_onboarding') sc(db.patients).filter((p) => String(p.created_date || p.registeredOn || '').slice(0, 10) === today).forEach((r) => cands.push({ record: r, patientId: r.id, ref: `onboarding-${r.id}` }));
+    for (const cand of cands) {
+      if (totals.processed >= limit) break;
+      totals.processed += 1;
+      const patient = cand.patientId != null ? sc(db.patients).find((p) => String(p.id) === String(cand.patientId)) : sc(db.patients).find((p) => p.phone === normalizePhone(cand.phone));
+      const phone = patient?.phone || normalizePhone(cand.phone);
+      if (!phone) { totals.skipped += 1; results.push({ rule: rule.name, outcome: 'skipped', reason: 'no-phone' }); continue; }
+      if (def.sendMode === 'approval') {
+        if (db.botDrafts.some((d) => d.automationRef === cand.ref && ['pending', 'sent'].includes(d.status))) { totals.skipped += 1; results.push({ rule: rule.name, outcome: 'skipped', reason: 'already-drafted' }); continue; }
+        if (dryRun) { totals.planned += 1; results.push({ rule: rule.name, outcome: 'planned-draft' }); continue; }
+        const draft = createBotDraftDemo({ patient, phone, inboundText: `[automation:${rule.key}]`, source: 'automation', flowOverride: def.flow, categoryOverride: def.category });
+        draft.automationRef = cand.ref;
+        rule.executions = (rule.executions || 0) + 1; rule.lastRun = today;
+        totals.drafts += 1; results.push({ rule: rule.name, outcome: 'draft-created', draftId: draft.id });
+        continue;
+      }
+      if ((db.whatsappMessages || []).some((m) => m.jobRef === cand.ref)) { totals.skipped += 1; results.push({ rule: rule.name, outcome: 'skipped', reason: 'already-sent' }); continue; }
+      if (dryRun) { totals.planned += 1; results.push({ rule: rule.name, outcome: 'planned' }); continue; }
+      try {
+        const sent = sendWhatsApp({ phone, patientId: patient?.id, text: botDraftText(def.flow, settings.clinicName, patient?.name || '', settings, ''), category: def.category });
+        const msg = db.whatsappMessages.find((m) => m.id === sent.message.id); if (msg) msg.jobRef = cand.ref;
+        rule.executions = (rule.executions || 0) + 1; rule.lastRun = today;
+        totals.sent += 1; results.push({ rule: rule.name, outcome: 'sent', simulated: true });
+      } catch (e) { totals.skipped += 1; results.push({ rule: rule.name, outcome: 'skipped', reason: e.message }); }
+    }
+  }
+  if (!dryRun) persist();
+  return { ok: true, job: { type: 'automations', dryRun, limit, ranOn: today }, totals, results, simulated: true };
+}
+
 function routePost(path, body) {
   if (path === '/auth/login') return login(body);
+  if (path === '/auth/change-password') return changePassword(body);
   if (path === '/auth/logout') return { ok: true };
   if (path === '/bookings') return createBooking(body);
   if (path === '/reviews/public') return publicReview(body);
@@ -586,6 +946,22 @@ function routePost(path, body) {
   if (path === '/portal/otp/request') return portalOtpRequest(body);
   if (path === '/portal/otp/verify') return portalOtpVerify(body);
   if (path === '/whatsapp/send') return sendWhatsApp(body);
+  if (path === '/jobs/run') return jobsRunDemo(body);
+  if (path === '/bot/draft') return botDraftCreate(body);
+  {
+    const m = path.match(/^\/bot\/drafts\/([^/]+)\/(approve|reject)$/);
+    if (m) return m[2] === 'approve' ? botDraftApprove(m[1], body) : botDraftReject(m[1]);
+  }
+  if (path === '/intake') return createIntake(body);
+  if (path === '/waitlist/offers/generate') return generateWaitlistOffers();
+  {
+    const m = path.match(/^\/waitlist\/offers\/([^/]+)\/(approve|reject)$/);
+    if (m) return m[2] === 'approve' ? approveWaitlistOffer(m[1]) : rejectWaitlistOffer(m[1]);
+    const mc = path.match(/^\/missed-calls\/([^/]+)\/callback-task$/);
+    if (mc) return createCallbackTask(mc[1]);
+    const pl = path.match(/^\/invoices\/([^/]+)\/payment-link$/);
+    if (pl) return createPaymentLink(pl[1]);
+  }
   if (path === '/portal/register') return portalRegister(body);
   if (path === '/privacy/requests') {
     const { name, email, phone, type, details } = body || {};
@@ -602,10 +978,28 @@ function routePost(path, body) {
       throw err(400, 'Pick a clinic first.');
     }
     const allowTenantId = st.staff.role === 'super';
+    const clean = sanitizeBody(body, { allowTenantId });
+    if (parts[0] === 'automations') {
+      if (/discount|coupon|offer|%\s*off/i.test(`${clean.name || ''} ${clean.trigger || ''} ${clean.action || ''}`)) throw err(400, 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be created.');
+      if (clean.key !== undefined && !BOT_RULES[clean.key]) throw err(400, 'Unknown automation key. Use a registered rule key.');
+    }
+    if (parts[0] === 'invoices') {
+      if (clean.amount !== undefined) {
+        const amt = Number(clean.amount);
+        if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid invoice amount.');
+        clean.amount = amt;
+      }
+      applyInvoicePlan(clean);
+    }
+    if (parts[0] === 'expenses' && clean.amount !== undefined) {
+      const amt = Number(clean.amount);
+      if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
+      clean.amount = amt;
+    }
     const item = {
       id: nextId(), created_date: new Date().toISOString(),
       ...(TENANT_TABLES.has(parts[0]) ? { tenantId: tid() || PUBLIC_TENANT } : {}),
-      ...sanitizeBody(body, { allowTenantId })
+      ...clean
     };
     db[parts[0]].push(item);
     persist();
@@ -682,6 +1076,12 @@ function routePut(path, body) {
     if (parts[0] === 'invoices' && patch.amount !== undefined) {
       const amt = Number(patch.amount);
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid invoice amount.');
+      patch.amount = amt;
+    }
+    if (parts[0] === 'invoices') applyInvoicePlan(patch);
+    if (parts[0] === 'expenses' && patch.amount !== undefined) {
+      const amt = Number(patch.amount);
+      if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid expense amount.');
       patch.amount = amt;
     }
     arr[i] = { ...arr[i], ...patch };

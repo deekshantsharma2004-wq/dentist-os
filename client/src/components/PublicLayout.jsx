@@ -1,32 +1,38 @@
+import { useState } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
-import { HeartPulse, Phone, Mail, Clock, MapPin } from 'lucide-react';
+import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X } from 'lucide-react';
 
 const nav = [
   { to: '/', label: 'Home' },
   { to: '/services', label: 'Services' },
   { to: '/team', label: 'Our Team' },
   { to: '/reviews', label: 'Reviews' },
-  { to: '/contact', label: 'Contact' }
+  { to: '/contact', label: 'Contact' },
+  { to: '/intake', label: 'Intake Form' }
 ];
 
 export default function PublicLayout() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const closeMenu = () => setMenuOpen(false);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur">
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur safe-top">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2">
+          <Link to="/" className="flex min-h-[44px] items-center gap-2" onClick={closeMenu}>
             <span className="rounded-full bg-primary/10 p-2">
               <HeartPulse className="h-5 w-5 text-primary" />
             </span>
-            <span className="text-lg font-bold">SmileCraft Dental Clinic</span>
+            <span className="text-base font-bold sm:text-lg">SmileCraft Dental Clinic</span>
           </Link>
-          <nav className="hidden items-center gap-6 md:flex">
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             {nav.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
                 className={({ isActive }) =>
-                  'text-sm font-medium transition-colors hover:text-primary ' +
+                  'flex min-h-[44px] items-center rounded-md px-3 text-sm font-medium transition-colors hover:text-primary ' +
                   (isActive ? 'text-primary' : 'text-muted-foreground')
                 }
               >
@@ -34,35 +40,74 @@ export default function PublicLayout() {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2">
             <Link
               to="/admin-login"
-              className="hidden rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:text-primary sm:block"
+              className="hidden min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-primary lg:flex"
               title="Staff sign in"
             >
               Staff Login
             </Link>
             <Link
               to="/portal"
-              className="hidden rounded-md border border-input px-4 py-2 text-sm font-medium hover:bg-muted sm:block"
+              className="hidden min-h-[44px] items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted sm:flex"
             >
               Patient Portal
             </Link>
             <Link
               to="/book"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+              className="flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
             >
               Book Now
             </Link>
+            <button
+              type="button"
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-input hover:bg-muted md:hidden"
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+        {menuOpen && (
+          <nav className="border-t bg-card px-4 py-2 md:hidden" aria-label="Mobile">
+            <ul className="divide-y divide-border/60">
+              {nav.map((n) => (
+                <li key={n.to}>
+                  <NavLink
+                    to={n.to}
+                    onClick={closeMenu}
+                    className={({ isActive }) =>
+                      'flex min-h-[44px] items-center py-2 text-sm font-medium ' +
+                      (isActive ? 'text-primary' : 'text-foreground')
+                    }
+                  >
+                    {n.label}
+                  </NavLink>
+                </li>
+              ))}
+              <li>
+                <Link to="/portal" onClick={closeMenu} className="flex min-h-[44px] items-center py-2 text-sm font-medium">
+                  Patient Portal
+                </Link>
+              </li>
+              <li>
+                <Link to="/admin-login" onClick={closeMenu} className="flex min-h-[44px] items-center py-2 text-sm font-medium text-muted-foreground">
+                  Staff Login
+                </Link>
+              </li>
+            </ul>
+          </nav>
+        )}
       </header>
 
       <main className="flex-1">
         <Outlet />
       </main>
 
-      <footer className="border-t bg-card">
+      <footer className="border-t bg-card safe-bottom">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-3">
           <div>
             <p className="flex items-center gap-2 font-semibold">
@@ -83,19 +128,19 @@ export default function PublicLayout() {
           </div>
           <div>
             <p className="font-semibold">Quick Links</p>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-primary" to="/services">Services</Link></li>
-              <li><Link className="hover:text-primary" to="/team">Our Team</Link></li>
-              <li><Link className="hover:text-primary" to="/book">Book Appointment</Link></li>
-              <li><Link className="hover:text-primary" to="/reviews">Reviews</Link></li>
-              <li><Link className="hover:text-primary" to="/portal">Patient Portal</Link></li>
-              <li><Link className="hover:text-primary" to="/contact">Contact</Link></li>
-              <li><Link className="hover:text-primary" to="/admin-login">Staff Login</Link></li>
-              <li><Link className="hover:text-primary" to="/privacy">Privacy Notice</Link></li>
-              <li><Link className="hover:text-primary" to="/terms">Terms of Use</Link></li>
-              <li><Link className="hover:text-primary" to="/grievance">Privacy & Grievance</Link></li>
-              <li><Link className="hover:text-primary" to="/data-rights">Data Rights</Link></li>
-              <li><Link className="hover:text-primary" to="/cookies">Cookies</Link></li>
+            <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/services">Services</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/team">Our Team</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/book">Book Appointment</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/reviews">Reviews</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/portal">Patient Portal</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/contact">Contact</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/admin-login">Staff Login</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/privacy">Privacy Notice</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/terms">Terms of Use</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/grievance">Privacy &amp; Grievance</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/data-rights">Data Rights</Link></li>
+              <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/cookies">Cookies</Link></li>
             </ul>
           </div>
           <div>
@@ -104,6 +149,7 @@ export default function PublicLayout() {
             <p className="mt-6 text-xs text-muted-foreground">
               © 2026 SmileCraft Dental Clinic. All rights reserved.
             </p>
+            <p className="mt-2 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
           </div>
         </div>
       </footer>

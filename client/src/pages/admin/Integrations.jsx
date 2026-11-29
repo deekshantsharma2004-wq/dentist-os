@@ -37,22 +37,24 @@ const CONNECTORS = [
   },
   {
     key: 'sms',
-    name: 'SMS Gateway',
+    name: 'SMS Gateway (MSG91)',
     icon: MessageSquare,
-    description: 'Fallback SMS reminders via MSG91 / Twilio.',
+    description: 'Patient portal OTP + SMS reminders via MSG91. Portal OTP needs all three fields below with a DLT-registered OTP template — until then portal login stays honestly unavailable (no fake login).',
     fields: [
-      { name: 'senderId', label: 'Sender ID (6 chars)', placeholder: 'SMILEC' },
-      { name: 'authKey', label: 'Auth Key', placeholder: '••••••' }
+      { name: 'senderId', label: 'Sender ID (DLT-approved, 6 chars)', placeholder: 'SMILEC' },
+      { name: 'authKey', label: 'MSG91 Auth Key', placeholder: '••••••', type: 'password' },
+      { name: 'templateId', label: 'DLT OTP Template ID (MSG91 Flow)', placeholder: '65xxxxxxxxxxxxxxxxxxxxxx' }
     ]
   },
   {
     key: 'razorpay',
     name: 'Razorpay Payments',
     icon: CreditCard,
-    description: 'Collect advance payments & invoice settlements online.',
+    description: 'Collect advance payments & invoice settlements online. Clinic apni Razorpay KYC se keys laayega — paisa seedha clinic ke account me jayega.',
     fields: [
       { name: 'keyId', label: 'Key ID', placeholder: 'rzp_live_…' },
-      { name: 'keySecret', label: 'Key Secret', placeholder: '••••••' }
+      { name: 'keySecret', label: 'Key Secret', placeholder: '••••••', type: 'password' },
+      { name: 'webhookSecret', label: 'Webhook Secret', placeholder: '••••••', type: 'password' }
     ]
   },
   {

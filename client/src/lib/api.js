@@ -1,8 +1,18 @@
-import { apiDemo } from './api-demo';
 import { getSession } from './auth';
 
 const BASE = '/api';
 const DEMO = import.meta.env.VITE_DEMO === '1';
+
+// Demo shim (and its seed passwords) is loaded ONLY in demo builds, so
+// server-mode bundles never ship demo credentials.
+let demoPromise = null;
+const loadDemo = () => (demoPromise ||= import('./api-demo').then((m) => m.apiDemo));
+const apiDemoLazy = {
+  get: async (p) => (await loadDemo()).get(p),
+  post: async (p, b) => (await loadDemo()).post(p, b),
+  put: async (p, b) => (await loadDemo()).put(p, b),
+  del: async (p) => (await loadDemo()).del(p)
+};
 
 async function handle(res) {
   if (!res.ok) {
@@ -28,4 +38,4 @@ const apiServer = {
   del: (path) => fetch(BASE + path, { method: 'DELETE', headers: authHeaders() }).then(handle)
 };
 
-export const api = DEMO ? apiDemo : apiServer;
+export const api = DEMO ? apiDemoLazy : apiServer;

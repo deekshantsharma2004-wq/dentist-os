@@ -52,7 +52,7 @@ Deploy anywhere that runs Node 20+ (Render, Railway, Fly.io, a VPS). Set `PORT` 
 
 ### Admin — DentOS (`/admin`)
 
-Staff sign-in required (multi-tenant): `admin@smilecraft.com` / `admin123` (clinic admin), `front@smilecraft.com` / `front123` (receptionist), `dr.rao@smilecraft.com` / `dentist123` (dentist), `agency@dentos.app` / `agency123` (agency owner — all clinics + tenant switcher). Each clinic's staff only see their own data, themed in their brand color.
+Staff sign-in required (multi-tenant). **Demo accounts — click to sign in (demo only, change before real use):** the login page (`/#/admin-login`) lists one-click demo accounts for each role (clinic admin, receptionist, dentist, agency owner). Demo passwords are intentionally not printed here. Before any real clinic use, set real passwords with `node scripts/set-admin-password.js` (minimum 12 characters; server mode stores scrypt hashes). Each clinic's staff only see their own data, themed in their brand color.
 | Area | Modules |
 |---|---|
 | Overview | **Dashboard** — today's schedule, revenue, goals tracking, lead pipeline, tasks, revenue trend chart, low-stock alerts |

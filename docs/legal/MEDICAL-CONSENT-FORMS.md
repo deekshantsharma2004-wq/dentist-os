@@ -1,6 +1,12 @@
 # Dentist OS — medical and treatment consent form pack
 
-**Draft operational forms — treating dentist and Indian counsel must approve the final language. Dentist OS is not the treating provider.**
+**DRAFT operational forms — NOT lawyer-approved. Treating dentist and Indian counsel must approve the final language before use. Dentist OS is not the treating provider.**
+
+> DPDP alignment note (structure only, not legal advice): keep service
+> consent and marketing consent separate, record the notice version shown,
+> signer identity/relationship, timestamp and withdrawal route (including
+> STOP for WhatsApp marketing). Clinical consent below is separate from
+> data-processing consent.
 
 ## A. Patient registration and history acknowledgement
 I confirm that the information I provided about my identity, contact details, medical history, medicines, allergies, pregnancy status, and dental history is accurate to the best of my knowledge. I will tell the clinic if it changes.

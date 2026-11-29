@@ -35,6 +35,15 @@ import Integrations from './pages/admin/Integrations.jsx';
 import Agency from './pages/admin/Agency.jsx';
 import WebsiteMgr from './pages/admin/WebsiteMgr.jsx';
 import Compliance from './pages/admin/Compliance.jsx';
+import Expenses from './pages/admin/Expenses.jsx';
+import Waitlist from './pages/admin/Waitlist.jsx';
+import MissedCalls from './pages/admin/MissedCalls.jsx';
+import IntakeAdmin from './pages/admin/IntakeAdmin.jsx';
+import Intake from './pages/public/Intake.jsx';
+import LabTracker from './pages/admin/LabTracker.jsx';
+import Prescriptions from './pages/admin/Prescriptions.jsx';
+import ClinicalNotes from './pages/admin/ClinicalNotes.jsx';
+import Consents from './pages/admin/Consents.jsx';
 
 function RequireStaff({ children }) {
   const s = getSession();
@@ -60,6 +69,7 @@ export default function App() {
         <Route path="/consent" element={<Legal />} />
         <Route path="/cookies" element={<Legal />} />
         <Route path="/data-rights" element={<DataRights />} />
+        <Route path="/intake" element={<Intake />} />
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
@@ -84,6 +94,14 @@ export default function App() {
         <Route path="agency" element={<Agency />} />
         <Route path="website" element={<WebsiteMgr />} />
         <Route path="compliance" element={<Compliance />} />
+        <Route path="expenses" element={<Expenses />} />
+        <Route path="waitlist" element={<Waitlist />} />
+        <Route path="missed-calls" element={<MissedCalls />} />
+        <Route path="intake" element={<IntakeAdmin />} />
+        <Route path="lab-tracker" element={<LabTracker />} />
+        <Route path="prescriptions" element={<Prescriptions />} />
+        <Route path="clinical-notes" element={<ClinicalNotes />} />
+        <Route path="consents" element={<Consents />} />
       </Route>
     </Routes>
   );

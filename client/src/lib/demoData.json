@@ -2,7 +2,7 @@
   "settings": {
     "clinicName": "SmileCraft Dental Clinic",
     "tagline": "Gentle care, confident smiles",
-    "heroTitle": "Your Smile, Our Priority",
+    "heroTitle": "Dental care, explained clearly before you book",
     "heroSubtitle": "Complete dental care for the whole family in the heart of Bengaluru.",
     "address": "12 MG Road, Bengaluru, Karnataka 560001",
     "phone": "+91 98765 43210",
@@ -23,7 +23,7 @@
       {
         "name": "Root Canal Treatment",
         "price": 4500,
-        "desc": "Painless single-visit root canals."
+        "desc": "Gentle single-visit root canals."
       },
       {
         "name": "Braces",
@@ -76,7 +76,7 @@
       "specialty": "General Dentistry",
       "rating": 4.9,
       "days": "Mon – Sat",
-      "bio": "10+ years of experience in family and cosmetic dentistry. Known for her gentle, painless approach.",
+      "bio": "10+ years of experience in family and cosmetic dentistry. Known for her gentle, comfort-first approach.",
       "image": null,
       "tenantId": 1
     },
@@ -128,10 +128,12 @@
       "email": "arjun.k@example.com",
       "age": 34,
       "gender": "Male",
-      "lastVisit": "2026-09-03",
+      "lastVisit": "2026-11-26",
       "status": "Active",
       "notes": "Prefers evening appointments.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "Penicillin",
+      "medicalHistory": "No known systemic disease"
     },
     {
       "id": 2,
@@ -140,10 +142,12 @@
       "email": "sneha.r@example.com",
       "age": 28,
       "gender": "Female",
-      "lastVisit": "2026-08-20",
+      "lastVisit": "2026-11-12",
       "status": "Active",
       "notes": "Invisalign patient — tray 4.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": "Type 2 diabetes (controlled)"
     },
     {
       "id": 3,
@@ -152,10 +156,12 @@
       "email": "rahul.v@example.com",
       "age": 45,
       "gender": "Male",
-      "lastVisit": "2026-07-15",
+      "lastVisit": "2026-10-07",
       "status": "Active",
       "notes": "",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 4,
@@ -164,10 +170,12 @@
       "email": "priya.s@example.com",
       "age": 26,
       "gender": "Female",
-      "lastVisit": "2026-06-10",
+      "lastVisit": "2026-09-02",
       "status": "Active",
       "notes": "Interested in whitening.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 5,
@@ -176,10 +184,12 @@
       "email": "anjali.m@example.com",
       "age": 31,
       "gender": "Female",
-      "lastVisit": "2026-08-28",
+      "lastVisit": "2026-11-20",
       "status": "Active",
       "notes": "Implant consultation pending.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 6,
@@ -188,10 +198,12 @@
       "email": "vikram.s@example.com",
       "age": 52,
       "gender": "Male",
-      "lastVisit": "2026-08-05",
+      "lastVisit": "2026-10-28",
       "status": "Active",
       "notes": "Implant — tooth 46.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 7,
@@ -200,10 +212,12 @@
       "email": "fatima.s@example.com",
       "age": 38,
       "gender": "Female",
-      "lastVisit": "2026-08-31",
+      "lastVisit": "2026-11-23",
       "status": "Active",
       "notes": "Extraction done 31 Aug.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 8,
@@ -212,10 +226,12 @@
       "email": "rahul.sh@example.com",
       "age": 29,
       "gender": "Male",
-      "lastVisit": "2026-05-22",
+      "lastVisit": "2026-08-14",
       "status": "Active",
       "notes": "",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 9,
@@ -224,10 +240,12 @@
       "email": "deepak.n@example.com",
       "age": 41,
       "gender": "Male",
-      "lastVisit": "2026-04-18",
+      "lastVisit": "2026-07-11",
       "status": "Active",
       "notes": "",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 10,
@@ -236,10 +254,12 @@
       "email": "kavya.i@example.com",
       "age": 22,
       "gender": "Female",
-      "lastVisit": "2026-08-12",
+      "lastVisit": "2026-11-04",
       "status": "Active",
       "notes": "College student — prefers Sat slots.",
-      "tenantId": 1
+      "tenantId": 1,
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 201,
@@ -249,9 +269,11 @@
       "email": "rahul.k@example.com",
       "age": 29,
       "gender": "Male",
-      "lastVisit": "2026-08-28",
+      "lastVisit": "2026-11-20",
       "status": "Active",
-      "notes": ""
+      "notes": "",
+      "allergies": "",
+      "medicalHistory": ""
     },
     {
       "id": 301,
@@ -261,9 +283,11 @@
       "email": "ananya.s@example.com",
       "age": 41,
       "gender": "Female",
-      "lastVisit": "2026-08-15",
+      "lastVisit": "2026-11-07",
       "status": "Active",
-      "notes": ""
+      "notes": "",
+      "allergies": "",
+      "medicalHistory": ""
     }
   ],
   "appointments": [
@@ -271,7 +295,7 @@
       "id": 1,
       "patientId": 1,
       "dentistId": 1,
-      "date": "2026-09-06",
+      "date": "2026-11-29",
       "time": "15:30",
       "type": "checkup",
       "procedure": "Follow-up checkup",
@@ -283,7 +307,7 @@
       "id": 2,
       "patientId": 2,
       "dentistId": 2,
-      "date": "2026-09-06",
+      "date": "2026-11-29",
       "time": "17:30",
       "type": "orthodontic",
       "procedure": "Invisalign check - tray 4",
@@ -295,7 +319,7 @@
       "id": 3,
       "patientId": 4,
       "dentistId": 1,
-      "date": "2026-09-07",
+      "date": "2026-11-30",
       "time": "10:00",
       "type": "checkup",
       "procedure": "Teeth whitening consultation",
@@ -307,7 +331,7 @@
       "id": 4,
       "patientId": 6,
       "dentistId": 3,
-      "date": "2026-09-08",
+      "date": "2026-12-01",
       "time": "11:30",
       "type": "surgery",
       "procedure": "Implant placement - tooth 46",
@@ -319,7 +343,7 @@
       "id": 5,
       "patientId": 3,
       "dentistId": 1,
-      "date": "2026-09-08",
+      "date": "2026-12-01",
       "time": "16:00",
       "type": "checkup",
       "procedure": "6-month cleaning",
@@ -331,7 +355,7 @@
       "id": 6,
       "patientId": 5,
       "dentistId": 3,
-      "date": "2026-09-10",
+      "date": "2026-12-03",
       "time": "14:00",
       "type": "checkup",
       "procedure": "Implant follow-up X-ray",
@@ -344,7 +368,7 @@
       "tenantId": 2,
       "patientId": 201,
       "dentistId": 90,
-      "date": "2026-09-06",
+      "date": "2026-11-29",
       "time": "11:15",
       "type": "checkup",
       "procedure": "Braces adjustment",
@@ -415,7 +439,7 @@
       "id": 1,
       "number": "INV-2026-001",
       "patientId": 1,
-      "date": "2026-09-01",
+      "date": "2026-11-24",
       "items": "Fillings (2) + consultation",
       "amount": 2940,
       "status": "Pending",
@@ -425,7 +449,7 @@
       "id": 2,
       "number": "INV-2026-002",
       "patientId": 2,
-      "date": "2026-09-02",
+      "date": "2026-11-25",
       "items": "Invisalign installment 4",
       "amount": 6000,
       "status": "Paid",
@@ -435,7 +459,7 @@
       "id": 3,
       "number": "INV-2026-003",
       "patientId": 3,
-      "date": "2026-07-15",
+      "date": "2026-10-07",
       "items": "Cleaning + consultation",
       "amount": 800,
       "status": "Paid",
@@ -445,7 +469,7 @@
       "id": 4,
       "number": "INV-2026-004",
       "patientId": 5,
-      "date": "2026-08-28",
+      "date": "2026-11-20",
       "items": "Scaling and polishing",
       "amount": 1500,
       "status": "Paid",
@@ -455,7 +479,7 @@
       "id": 5,
       "number": "INV-2026-005",
       "patientId": 7,
-      "date": "2026-08-31",
+      "date": "2026-11-23",
       "items": "Wisdom tooth extraction",
       "amount": 2500,
       "status": "Paid",
@@ -465,7 +489,7 @@
       "id": 6,
       "number": "INV-2026-006",
       "patientId": 9,
-      "date": "2026-04-18",
+      "date": "2026-07-11",
       "items": "Consultation + X-ray",
       "amount": 1200,
       "status": "Paid",
@@ -475,7 +499,7 @@
       "id": 7,
       "number": "INV-2026-007",
       "patientId": 4,
-      "date": "2026-06-10",
+      "date": "2026-09-02",
       "items": "Consultation",
       "amount": 500,
       "status": "Paid",
@@ -485,7 +509,7 @@
       "id": 8,
       "number": "INV-2026-008",
       "patientId": 2,
-      "date": "2026-08-20",
+      "date": "2026-11-12",
       "items": "Invisalign installment 3",
       "amount": 800,
       "status": "Paid",
@@ -495,7 +519,7 @@
       "id": 9,
       "number": "INV-2026-009",
       "patientId": 8,
-      "date": "2026-05-22",
+      "date": "2026-08-14",
       "items": "Filling",
       "amount": 700,
       "status": "Paid",
@@ -505,7 +529,7 @@
       "id": 10,
       "number": "INV-2026-010",
       "patientId": 10,
-      "date": "2026-08-12",
+      "date": "2026-11-04",
       "items": "Cleaning",
       "amount": 900,
       "status": "Paid",
@@ -515,7 +539,7 @@
       "id": 11,
       "number": "INV-2026-011",
       "patientId": 6,
-      "date": "2026-08-05",
+      "date": "2026-10-28",
       "items": "Implant consultation + CBCT",
       "amount": 1000,
       "status": "Paid",
@@ -525,7 +549,7 @@
       "id": 12,
       "number": "INV-2026-012",
       "patientId": 1,
-      "date": "2026-08-15",
+      "date": "2026-11-07",
       "items": "Consultation",
       "amount": 500,
       "status": "Paid",
@@ -536,7 +560,7 @@
       "tenantId": 2,
       "patientId": 201,
       "number": "INV-2026-101",
-      "date": "2026-09-02",
+      "date": "2026-11-25",
       "amount": 1500,
       "status": "Paid",
       "procedure": "Braces adjustment"
@@ -551,7 +575,7 @@
       "score": 85,
       "status": "Converted",
       "notes": "Wants implants consultation",
-      "created_date": "2026-08-25",
+      "created_date": "2026-11-17",
       "tenantId": 1
     },
     {
@@ -562,7 +586,7 @@
       "score": 75,
       "status": "Converted",
       "notes": "Implant enquiry from Google Ads",
-      "created_date": "2026-08-02",
+      "created_date": "2026-10-25",
       "tenantId": 1
     },
     {
@@ -573,7 +597,7 @@
       "score": 60,
       "status": "New",
       "notes": "Whitening enquiry via booking page",
-      "created_date": "2026-09-01",
+      "created_date": "2026-11-24",
       "tenantId": 1
     },
     {
@@ -584,7 +608,7 @@
       "score": 55,
       "status": "New",
       "notes": "Braces cost enquiry (DM)",
-      "created_date": "2026-09-01",
+      "created_date": "2026-11-24",
       "tenantId": 1
     },
     {
@@ -595,7 +619,7 @@
       "score": 40,
       "status": "Contacted",
       "notes": "Walk-in enquiry, needs follow-up call",
-      "created_date": "2026-08-29",
+      "created_date": "2026-11-21",
       "tenantId": 1
     },
     {
@@ -606,7 +630,7 @@
       "score": 65,
       "status": "Lost",
       "notes": "Chose another clinic (price)",
-      "created_date": "2026-08-10",
+      "created_date": "2026-11-02",
       "tenantId": 1
     }
   ],
@@ -619,7 +643,7 @@
       "text": "Excellent service! Dr. Ananya Rao was very gentle and professional.",
       "source": "In-Clinic",
       "status": "published",
-      "date": "2026-08-31",
+      "date": "2026-11-23",
       "response": "",
       "tenantId": 1
     },
@@ -631,7 +655,7 @@
       "text": "The Invisalign treatment is going great. Very happy with results so far!",
       "source": "Google",
       "status": "published",
-      "date": "2026-08-31",
+      "date": "2026-11-23",
       "response": "",
       "tenantId": 1
     },
@@ -643,7 +667,7 @@
       "text": "Good experience overall, slight wait time but worth it.",
       "source": "Whatsapp",
       "status": "published",
-      "date": "2026-08-31",
+      "date": "2026-11-23",
       "response": "Thank you Rahul! We are working on reducing wait times.",
       "tenantId": 1
     },
@@ -655,7 +679,7 @@
       "text": "Great dental service, very professional!",
       "source": "Website",
       "status": "pending",
-      "date": "2026-09-03",
+      "date": "2026-11-26",
       "response": "",
       "tenantId": 1
     },
@@ -664,10 +688,10 @@
       "name": "Fatima Sheikh",
       "phone": "9876500777",
       "rating": 5,
-      "text": "Painless extraction! Highly recommend.",
+      "text": "Gentle extraction! Highly recommend.",
       "source": "Followup-Sms",
       "status": "pending",
-      "date": "2026-08-31",
+      "date": "2026-11-23",
       "response": "",
       "tenantId": 1
     }
@@ -677,7 +701,7 @@
       "id": 1,
       "title": "Call back Priya Sharma about teeth whitening",
       "assignee": "Reception",
-      "due": "2026-09-03",
+      "due": "2026-11-26",
       "status": "pending",
       "tenantId": 1
     },
@@ -685,7 +709,7 @@
       "id": 2,
       "title": "Follow up with Anjali Mehta about implants",
       "assignee": "Dr. Ananya",
-      "due": "2026-09-03",
+      "due": "2026-11-26",
       "status": "pending",
       "tenantId": 1
     },
@@ -693,7 +717,7 @@
       "id": 3,
       "title": "Send appointment reminder to Vikram Singh",
       "assignee": "Front Desk",
-      "due": "2026-09-04",
+      "due": "2026-11-27",
       "status": "pending",
       "tenantId": 1
     },
@@ -701,7 +725,7 @@
       "id": 4,
       "title": "Order composite resin kit",
       "assignee": "Admin",
-      "due": "2026-08-30",
+      "due": "2026-11-22",
       "status": "completed",
       "tenantId": 1
     },
@@ -709,7 +733,7 @@
       "id": 5,
       "title": "Confirm Invisalign tray 5 delivery",
       "assignee": "Front Desk",
-      "due": "2026-08-28",
+      "due": "2026-11-20",
       "status": "completed",
       "tenantId": 1
     }
@@ -843,9 +867,10 @@
       "trigger": "24 hours before appointment",
       "action": "Send SMS reminder",
       "active": true,
-      "executions": 1240,
-      "lastRun": "2026-09-02 18:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "appointment_reminder"
     },
     {
       "id": 2,
@@ -853,19 +878,21 @@
       "trigger": "6 months since last visit",
       "action": "Send WhatsApp recall message",
       "active": true,
-      "executions": 890,
-      "lastRun": "2026-09-01 09:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "recall_nudge"
     },
     {
       "id": 3,
       "name": "Birthday Wishes",
       "trigger": "Patient birthday",
-      "action": "Send WhatsApp birthday wish + discount coupon",
+      "action": "Send WhatsApp birthday wish (no discount — NDC rule)",
       "active": true,
-      "executions": 210,
-      "lastRun": "2026-09-02 00:05",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "birthday_wish"
     },
     {
       "id": 4,
@@ -873,9 +900,10 @@
       "trigger": "New lead created",
       "action": "Send WhatsApp welcome message",
       "active": true,
-      "executions": 145,
-      "lastRun": "2026-09-01 15:20",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "new_lead_welcome"
     },
     {
       "id": 5,
@@ -883,9 +911,10 @@
       "trigger": "48 hours after completed visit",
       "action": "Send follow-up SMS",
       "active": true,
-      "executions": 620,
-      "lastRun": "2026-09-02 11:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "post_treatment"
     },
     {
       "id": 6,
@@ -893,9 +922,10 @@
       "trigger": "After completed visit",
       "action": "Send WhatsApp review request with link",
       "active": true,
-      "executions": 480,
-      "lastRun": "2026-09-02 11:05",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "review_request"
     },
     {
       "id": 7,
@@ -903,9 +933,10 @@
       "trigger": "Patient marked No-Show",
       "action": "Send rebooking SMS",
       "active": true,
-      "executions": 85,
-      "lastRun": "2026-08-30 17:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "no_show_recovery"
     },
     {
       "id": 8,
@@ -913,9 +944,10 @@
       "trigger": "Invoice overdue 3 days",
       "action": "Send SMS payment reminder",
       "active": false,
-      "executions": 40,
-      "lastRun": "2026-08-28 10:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "payment_reminder"
     },
     {
       "id": 9,
@@ -923,9 +955,10 @@
       "trigger": "New patient registered",
       "action": "Send welcome pack (WhatsApp)",
       "active": true,
-      "executions": 95,
-      "lastRun": "2026-09-01 16:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "new_patient_onboarding"
     },
     {
       "id": 10,
@@ -933,9 +966,10 @@
       "trigger": "1st of every month",
       "action": "Email monthly summary report",
       "active": true,
-      "executions": 8,
-      "lastRun": "2026-09-01 08:00",
-      "tenantId": 1
+      "executions": 0,
+      "lastRun": "Never",
+      "tenantId": 1,
+      "key": "monthly_report"
     }
   ],
   "recall": [
@@ -943,7 +977,7 @@
       "id": 1,
       "patientId": 4,
       "type": "Whitening touch-up",
-      "dueDate": "2026-09-10",
+      "dueDate": "2026-12-03",
       "status": "Due",
       "channel": "WhatsApp",
       "tenantId": 1
@@ -952,7 +986,7 @@
       "id": 2,
       "patientId": 3,
       "type": "6-month cleaning",
-      "dueDate": "2026-09-15",
+      "dueDate": "2026-12-08",
       "status": "Due",
       "channel": "WhatsApp",
       "tenantId": 1
@@ -961,7 +995,7 @@
       "id": 3,
       "patientId": 7,
       "type": "Post-extraction checkup",
-      "dueDate": "2026-10-01",
+      "dueDate": "2026-12-24",
       "status": "Due",
       "channel": "SMS",
       "tenantId": 1
@@ -970,7 +1004,7 @@
       "id": 4,
       "patientId": 9,
       "type": "Annual checkup",
-      "dueDate": "2026-04-20",
+      "dueDate": "2026-07-13",
       "status": "Sent",
       "channel": "SMS",
       "tenantId": 1
@@ -981,7 +1015,7 @@
       "id": 1,
       "platform": "Instagram",
       "content": "Behind the scenes at SmileCraft — meet our sterilization-first operatory setup! #dentalsafety #bengaluru",
-      "scheduledDate": "2026-08-28",
+      "scheduledDate": "2026-11-20",
       "status": "published",
       "likes": 132,
       "tenantId": 1
@@ -990,7 +1024,7 @@
       "id": 2,
       "platform": "Facebook",
       "content": "Invisalign special this month — free consultation + scan. Book now!",
-      "scheduledDate": "2026-08-30",
+      "scheduledDate": "2026-11-22",
       "status": "published",
       "likes": 87,
       "tenantId": 1
@@ -999,7 +1033,7 @@
       "id": 3,
       "platform": "WhatsApp",
       "content": "Free consultation week at SmileCraft — Sep 7 to Sep 12. Reply to book.",
-      "scheduledDate": "2026-09-05",
+      "scheduledDate": "2026-11-28",
       "status": "scheduled",
       "likes": 0,
       "tenantId": 1
@@ -1008,7 +1042,7 @@
       "id": 4,
       "platform": "YouTube",
       "content": "Video script: Root canal myths debunked by Dr. Ananya Rao",
-      "scheduledDate": "2026-09-15",
+      "scheduledDate": "2026-12-08",
       "status": "draft",
       "likes": 0,
       "tenantId": 1
@@ -1024,17 +1058,17 @@
         {
           "from": "patient",
           "text": "Hi, I wanted to ask about implant costs",
-          "time": "2026-09-02 14:20"
+          "time": "2026-11-25 14:20"
         },
         {
           "from": "clinic",
           "text": "Hello Anjali! Implants start at ₹45,000 including the crown. Shall I book a consultation with Dr. Meera?",
-          "time": "2026-09-02 14:35"
+          "time": "2026-11-25 14:35"
         },
         {
           "from": "patient",
           "text": "Yes please, next week sometime",
-          "time": "2026-09-02 16:02"
+          "time": "2026-11-25 16:02"
         }
       ],
       "tenantId": 1
@@ -1048,12 +1082,12 @@
         {
           "from": "patient",
           "text": "How much do braces cost?",
-          "time": "2026-09-01 11:10"
+          "time": "2026-11-24 11:10"
         },
         {
           "from": "patient",
           "text": "Also do you have EMI options?",
-          "time": "2026-09-01 11:11"
+          "time": "2026-11-24 11:11"
         }
       ],
       "tenantId": 1
@@ -1067,12 +1101,12 @@
         {
           "from": "patient",
           "text": "Got my cleaning done, thanks! 😁",
-          "time": "2026-08-12 13:00"
+          "time": "2026-11-04 13:00"
         },
         {
           "from": "clinic",
           "text": "Glad you loved it, Kavya! See you in 6 months.",
-          "time": "2026-08-12 13:15"
+          "time": "2026-11-04 13:15"
         }
       ],
       "tenantId": 1
@@ -1083,14 +1117,14 @@
       "id": 1,
       "name": "Online Booking",
       "url": "/book",
-      "created_date": "2026-08-20",
+      "created_date": "2026-11-12",
       "tenantId": 1
     },
     {
       "id": 2,
       "name": "Leave a Review",
       "url": "/reviews",
-      "created_date": "2026-08-22",
+      "created_date": "2026-11-14",
       "tenantId": 1
     }
   ],
@@ -1125,8 +1159,8 @@
       "plan": "Growth",
       "mrr": 25000,
       "status": "Active",
-      "since": "2026-04-01",
-      "renewal": "2026-10-01",
+      "since": "2026-06-24",
+      "renewal": "2026-12-24",
       "brandColor": "189 94% 43%"
     },
     {
@@ -1136,8 +1170,8 @@
       "plan": "Growth",
       "mrr": 30000,
       "status": "Active",
-      "since": "2026-05-15",
-      "renewal": "2026-11-15",
+      "since": "2026-08-07",
+      "renewal": "2027-02-07",
       "brandColor": "262 83% 58%",
       "settings": {
         "clinicName": "CityDent Dental Studio",
@@ -1163,7 +1197,7 @@
           {
             "name": "Root Canal Treatment",
             "price": 4500,
-            "desc": "Painless single-visit root canals."
+            "desc": "Gentle single-visit root canals."
           },
           {
             "name": "Braces",
@@ -1217,8 +1251,8 @@
       "plan": "Starter",
       "mrr": 20000,
       "status": "Trial",
-      "since": "2026-08-20",
-      "renewal": "2026-09-20",
+      "since": "2026-11-12",
+      "renewal": "2026-12-13",
       "brandColor": "38 92% 50%",
       "settings": {
         "clinicName": "WhiteField Family Dental",
@@ -1244,7 +1278,7 @@
           {
             "name": "Root Canal Treatment",
             "price": 4500,
-            "desc": "Painless single-visit root canals."
+            "desc": "Gentle single-visit root canals."
           },
           {
             "name": "Braces",
@@ -1299,7 +1333,8 @@
       "name": "Aarav Mehta",
       "email": "admin@smilecraft.com",
       "password": "admin123",
-      "role": "admin"
+      "role": "admin",
+      "mustChangePassword": true
     },
     {
       "id": 2,
@@ -1307,7 +1342,8 @@
       "name": "Divya Nair",
       "email": "front@smilecraft.com",
       "password": "front123",
-      "role": "front"
+      "role": "front",
+      "mustChangePassword": true
     },
     {
       "id": 3,
@@ -1315,7 +1351,8 @@
       "name": "Dr. Ananya Rao",
       "email": "dr.rao@smilecraft.com",
       "password": "dentist123",
-      "role": "dentist"
+      "role": "dentist",
+      "mustChangePassword": true
     },
     {
       "id": 4,
@@ -1323,7 +1360,8 @@
       "name": "Nikhil Shah",
       "email": "admin@citydent.com",
       "password": "admin123",
-      "role": "admin"
+      "role": "admin",
+      "mustChangePassword": true
     },
     {
       "id": 5,
@@ -1331,7 +1369,8 @@
       "name": "Meera Joshi",
       "email": "admin@whitefield.com",
       "password": "admin123",
-      "role": "admin"
+      "role": "admin",
+      "mustChangePassword": true
     },
     {
       "id": 6,
@@ -1339,7 +1378,198 @@
       "name": "Agency Owner",
       "email": "agency@dentos.app",
       "password": "agency123",
-      "role": "super"
+      "role": "super",
+      "mustChangePassword": true
     }
-  ]
+  ],
+  "labCases": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 1,
+      "tooth": 26,
+      "workType": "Zirconia Crown",
+      "material": "Zirconia",
+      "shade": "A2",
+      "labName": "Demo Dental Lab",
+      "sentDate": "2026-11-25",
+      "expectedDate": "2026-12-02",
+      "trialDate": "",
+      "status": "In Production",
+      "notes": "Demo case",
+      "created_date": "2026-11-25"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "patientId": 2,
+      "tooth": 36,
+      "workType": "PFM Bridge",
+      "material": "PFM",
+      "shade": "A3",
+      "labName": "Demo Dental Lab",
+      "sentDate": "2026-11-20",
+      "expectedDate": "2026-11-28",
+      "trialDate": "2026-11-28",
+      "status": "Trial Fit",
+      "notes": "Demo case",
+      "created_date": "2026-11-20"
+    }
+  ],
+  "prescriptions": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 1,
+      "dentistId": 1,
+      "date": "2026-11-26",
+      "diagnosis": "Demo: reversible pulpitis",
+      "medicines": "Paracetamol 650mg — 1 tablet twice daily after food for 3 days",
+      "advice": "Demo advice. Avoid very hot food.",
+      "status": "Approved",
+      "approvedBy": "Dr. Ananya Rao",
+      "approvedAt": "2026-11-26",
+      "created_date": "2026-11-26"
+    }
+  ],
+  "clinicalNotes": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 1,
+      "dentistId": 1,
+      "date": "2026-11-26",
+      "subjective": "Demo: pain on cold, tooth 26",
+      "objective": "Demo: deep caries 26, no swelling",
+      "assessment": "Demo: reversible pulpitis 26",
+      "plan": "Demo: restoration 26, review in 1 week",
+      "template": "Filling",
+      "created_date": "2026-11-26",
+      "updatedAt": "2026-11-26"
+    }
+  ],
+  "consents": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 1,
+      "procedure": "Extraction",
+      "tooth": 48,
+      "language": "EN",
+      "templateVersion": "v1-draft",
+      "status": "Pending",
+      "acceptedAt": "",
+      "guardianName": "",
+      "created_date": "2026-11-29"
+    }
+  ],
+  "estimates": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 1,
+      "treatmentPlanId": 1,
+      "title": "Multiple caries requiring fillings",
+      "amount": 6000,
+      "status": "Sent",
+      "approvedAt": "",
+      "notes": "Demo estimate — factual fees only",
+      "created_date": "2026-11-29"
+    }
+  ],
+  "botDrafts": [],
+  "botLogs": [],
+  "expenses": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "category": "Lab",
+      "vendor": "Precision Dental Lab",
+      "amount": 8500,
+      "date": "2026-11-25",
+      "dueDate": "2026-12-05",
+      "status": "Pending",
+      "note": "Zirconia crown case"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "category": "Rent",
+      "vendor": "Clinic premises",
+      "amount": 35000,
+      "date": "2026-11-01",
+      "dueDate": "2026-11-01",
+      "status": "Paid",
+      "note": "November rent"
+    },
+    {
+      "id": 3,
+      "tenantId": 1,
+      "category": "Materials",
+      "vendor": "DentalKart",
+      "amount": 6200,
+      "date": "2026-11-20",
+      "dueDate": "2026-11-20",
+      "status": "Paid",
+      "note": "Composite + gloves"
+    },
+    {
+      "id": 4,
+      "tenantId": 1,
+      "category": "Utilities",
+      "vendor": "Electricity",
+      "amount": 4100,
+      "date": "2026-11-28",
+      "dueDate": "2026-12-08",
+      "status": "Pending",
+      "note": "November bill"
+    }
+  ],
+  "waitlist": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "patientId": 2,
+      "name": "Sneha Reddy",
+      "phone": "9876500222",
+      "service": "Cleaning",
+      "preferredDate": "",
+      "status": "Waiting",
+      "created_date": "2026-11-27T10:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "patientId": 3,
+      "name": "Rahul Verma",
+      "phone": "9876500333",
+      "service": "Root Canal",
+      "preferredDate": "",
+      "status": "Waiting",
+      "created_date": "2026-11-28T10:00:00.000Z"
+    }
+  ],
+  "waitlistOffers": [],
+  "intakeSubmissions": [],
+  "missedCalls": [
+    {
+      "id": 1,
+      "tenantId": 1,
+      "name": "Unknown caller",
+      "phone": "9876543210",
+      "calledAt": "2026-11-29 09:12",
+      "status": "New",
+      "note": "Clinic closed hours call — entered by hand from phone log"
+    },
+    {
+      "id": 2,
+      "tenantId": 1,
+      "name": "Meena Gupta",
+      "phone": "9812345678",
+      "calledAt": "2026-11-29 11:40",
+      "status": "New",
+      "note": "Asked about braces cost — entered by hand"
+    }
+  ],
+  "paymentLinks": []
 }

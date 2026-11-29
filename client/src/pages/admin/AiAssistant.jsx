@@ -132,7 +132,7 @@ export default function AiAssistant() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      <PageHeader title="AI Assistant" subtitle="Ask anything about your practice" />
+      <PageHeader title="Practice Helper" subtitle="Keyword helper for staff (schedule, summary, reviews, stock) — not a patient bot. Patient WhatsApp drafts live in Automations approval queue." />
 
       <Card className="h-[550px] flex flex-col border shadow-sm">
         <CardHeader className="py-3 px-4 border-b bg-muted/20 flex flex-row items-center gap-2">

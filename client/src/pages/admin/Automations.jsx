@@ -11,7 +11,7 @@ import {
   EmptyState
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
-import { Zap, Plus, Trash2 } from 'lucide-react';
+import { Zap, Plus, Trash2, Play, Check, X } from 'lucide-react';
 
 export default function Automations() {
   const [automations, setAutomations] = useState([]);
@@ -26,6 +26,12 @@ export default function Automations() {
     active: true
   });
   const [submitting, setSubmitting] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [runResult, setRunResult] = useState(null);
+  const [runError, setRunError] = useState('');
+  const [drafts, setDrafts] = useState([]);
+  const [draftEdits, setDraftEdits] = useState({});
+  const [draftError, setDraftError] = useState('');
 
   const fetchAutomations = async () => {
     try {
@@ -39,9 +45,55 @@ export default function Automations() {
     }
   };
 
+  const fetchDrafts = async () => {
+    try {
+      const data = await api.get('/bot/drafts?status=pending');
+      setDrafts(data || []);
+    } catch (err) {
+      setDraftError(err.message || 'Could not load approval queue.');
+    }
+  };
+
   useEffect(() => {
     fetchAutomations();
+    fetchDrafts();
   }, []);
+
+  const handleRun = async (dryRun) => {
+    try {
+      setRunning(true);
+      setRunError('');
+      const data = await api.post('/jobs/run', { type: 'automations', dryRun, limit: 50 });
+      setRunResult(data);
+      fetchAutomations();
+      fetchDrafts();
+    } catch (err) {
+      setRunError(err.message || 'Automation run failed.');
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  const handleApprove = async (draft) => {
+    try {
+      setDraftError('');
+      await api.post(`/bot/drafts/${draft.id}/approve`, { editedText: draftEdits[draft.id] || '' });
+      fetchDrafts();
+    } catch (err) {
+      setDraftError(err.message || 'Approve failed — nothing was sent.');
+      fetchDrafts();
+    }
+  };
+
+  const handleReject = async (draft) => {
+    try {
+      setDraftError('');
+      await api.post(`/bot/drafts/${draft.id}/reject`, {});
+      fetchDrafts();
+    } catch (err) {
+      setDraftError(err.message || 'Reject failed.');
+    }
+  };
 
   const activeCount = automations.filter((a) => a.active).length;
   const totalCount = automations.length;
@@ -94,12 +146,65 @@ export default function Automations() {
         title="Automations"
         subtitle={`${totalCount} rules • ${activeCount} active`}
         actions={
-          <Button onClick={() => setOpenModal(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Add Automation
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => handleRun(true)} disabled={running}>
+              {running ? 'Running...' : 'Preview (dry run)'}
+            </Button>
+            <Button onClick={() => handleRun(false)} disabled={running}>
+              <Play className="h-4 w-4 mr-2" />
+              Run now
+            </Button>
+            <Button onClick={() => setOpenModal(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Automation
+            </Button>
+          </div>
         }
       />
+
+      <Card>
+        <CardContent className="p-4 space-y-2">
+          <p className="text-sm text-muted-foreground">
+            Rules are approval-gated: most rules only create a draft below — nothing goes to a patient until you approve it.
+            Without Meta WhatsApp credentials, sends are honestly skipped (never faked).
+          </p>
+          {runError && <p className="text-sm text-destructive">{runError}</p>}
+          {runResult && (
+            <p className="text-sm">
+              Run {runResult.job?.dryRun ? '(preview)' : ''}: planned {runResult.totals?.planned || 0}, sent {runResult.totals?.sent || 0},
+              drafts {runResult.totals?.drafts || 0}, tasks {runResult.totals?.tasks || 0}, skipped {runResult.totals?.skipped || 0}, failed {runResult.totals?.failed || 0}
+              {runResult.simulated ? ' (demo: simulated)' : ''}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <h3 className="font-semibold">Approval queue — bot drafts ({drafts.length} pending)</h3>
+          {draftError && <p className="text-sm text-destructive">{draftError}</p>}
+          {drafts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No drafts waiting. Run automations or wait for a patient message.</p>
+          ) : drafts.map((d) => (
+            <div key={d.id} className="border rounded-lg p-3 space-y-2">
+              <div className="text-xs text-muted-foreground">
+                {d.flow} · {d.phone}{d.escalate ? ' · ESCALATED to human (medical)' : ''} · via {d.source}
+              </div>
+              {d.inbound && <p className="text-sm">Patient: {d.inbound}</p>}
+              <textarea
+                className="w-full border rounded p-2 text-sm"
+                rows={3}
+                value={draftEdits[d.id] !== undefined ? draftEdits[d.id] : (d.draftText || '')}
+                onChange={(e) => setDraftEdits((prev) => ({ ...prev, [d.id]: e.target.value }))}
+              />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => handleApprove(d)}><Check className="h-4 w-4 mr-1" />Approve &amp; send</Button>
+                <Button size="sm" variant="outline" onClick={() => handleReject(d)}><X className="h-4 w-4 mr-1" />Reject</Button>
+              </div>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent className="p-0">

@@ -1,6 +1,6 @@
 # Phases — Dentist OS Roadmap
 
-**Last updated:** 2026-09-04
+**Last updated:** 2026-11-29
 The full product is too large for one pass, so it is delivered in phases. Status legend: ✅ done · 🔶 in progress · ⬜ not started
 
 ---
@@ -31,6 +31,7 @@ Lead CRM, Social Media, Reviews moderation, Recall, QR Codes.
 Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI, Settings, Agency Management, Website Manager.
 
 ## Phase 8 — QA & audit 🔶 (current)
+- ✅ (29 Nov 2026) Public-site visual fix: wrong-branding AI hero photos removed (CSS/icon panels, no fake clinic photo), fake stats (4.7/10k+) replaced with live counts + DEMO label, banned words (Painless/100%) removed from copy + seed (LS key bumped), Inter + Space Grotesk font system, mobile hamburger nav, safe-area + 44px tap targets, meta/OG/favicon. Builds pass (server + demo); live phone render still UNVERIFIED.
 - ✅ Home + dashboard verified in real browser (correct data, IST)
 - ✅ Wizard steps 1–4, date validation, date chips live-tested
 - ✅ Slot engine verified (9:00–17:45, lunch gap, no double-booking)
@@ -42,6 +43,7 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Portal login live-tested (Arjun Kapoor, 9876500111 → dashboard with appts 15:30 IST, plans, invoices)
 - ✅ Admin spot-checks: Tooth Chart (16 → Root Canal, color persists), AI Assistant (Today's schedule reply, IST), Settings (all sections render)
 - ✅ QR generation spot-check (New QR → label + URL → Generate → scannable image renders, persists)
+- ✅ (29 Nov 2026) Seed dates refreshed (+84 days → Nov 2026, dashboard today/revenue non-zero) + LS key bumped to v4; demo passwords removed from README/AGENTS (demo-only warning + set-admin-password path). Log: `~/workspace/dentist-os-work/research/24-seed-password-fix-2026-11-29.md`
 - ⬜ Real-device test of booking wizard (native date picker)
 
 ## Phase 9 — Production deployment ⬜
@@ -76,3 +78,14 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 ---
 
 **Next action:** Phase 9 production deploy (Render/Railway) with the multi-tenant server; then Phase 10 integrations.
+
+---
+
+## Money + Ops round (29 Nov 2026, research/29)
+- ✅ Razorpay payment-link code ready (official SDK; clinic KYC keys bina honest 503, webhook HMAC-verified hi Paid mark karta hai) — live nahi, clinic keys baki
+- ✅ Expenses & Payables ledger (admin page + tenant-scoped CRUD)
+- ✅ EMI/staged flag on invoices (server-side schedule, koi charge claim nahi)
+- ✅ Waitlist auto-fill (cancelled slot → PendingApproval offer → staff approve → booking; koi auto-message nahi)
+- ✅ Online intake form (public /intake + admin list, consent-gated)
+- ✅ Missed-call rescue log (manual entry + callback task; koi telephony nahi)
+- Smoke: dono build PASS, server API 17/17 PASS (temp DB). Deploy nahi hua.

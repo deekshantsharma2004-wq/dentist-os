@@ -3,12 +3,35 @@ const crypto = require('crypto');
 const { load, save, get } = require('./db');
 const { seed } = require('./seed');
 const { PASSWORD_HASH_PREFIX, hashPassword, verifyPassword } = require('./passwords');
+const bot = require('./bot');
 
 load(seed);
 
 const router = express.Router();
 const db = get();
-for (const table of ['legalRequests', 'securityIncidents']) db[table] = db[table] || [];
+for (const table of ['legalRequests', 'securityIncidents', 'botDrafts', 'botLogs']) db[table] = db[table] || [];
+// Permanently purge banned automation rules (discount/coupon inducements are
+// NDC/NMC-banned; they must never exist, let alone run).
+{
+  const before = (db.automations || []).length;
+  db.automations = (db.automations || []).filter((r) => !bot.isBannedRule(r));
+  // Backfill executor keys on pre-existing rows (seeded before keys existed).
+  const KEY_BY_NAME = {
+    'appointment reminder': 'appointment_reminder', 'recall nudge': 'recall_nudge',
+    'birthday wishes': 'birthday_wish', 'new lead welcome': 'new_lead_welcome',
+    'post-treatment follow-up': 'post_treatment', 'review request': 'review_request',
+    'no-show recovery': 'no_show_recovery', 'payment reminder': 'payment_reminder',
+    'new patient onboarding': 'new_patient_onboarding', 'monthly report': 'monthly_report'
+  };
+  let changed = db.automations.length !== before;
+  for (const r of db.automations) {
+    if (!r.key) {
+      const k = Object.keys(KEY_BY_NAME).find((n) => String(r.name || '').toLowerCase().includes(n));
+      if (k) { r.key = KEY_BY_NAME[k]; changed = true; }
+    }
+  }
+  if (changed) save();
+}
 const PUBLIC_TENANT = 1; // the clinic that owns the public website
 
 // ---- Auth: in-memory token sessions (demo-grade; swap for JWT in production hardening) ----
@@ -22,9 +45,12 @@ const LOGIN_WINDOW_MS = 60 * 1000;
 const TABLES = [
   'patients', 'dentists', 'appointments', 'treatmentPlans', 'invoices', 'leads', 'reviews',
   'tasks', 'inventory', 'automations', 'recall', 'socialPosts', 'tenants', 'staff',
-  'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents'
+  'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
+  'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
+  'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
+for (const t of TABLES) db[t] = db[t] || []; // new tables on old db.json
 const SUPER_TABLES = new Set(['tenants', 'staff']);
 const COMPLIANCE_TABLES = new Set(['legalRequests', 'securityIncidents']);
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']);
@@ -144,6 +170,8 @@ function migrateLegacyPasswords() {
   for (const u of db.staff || []) {
     if (typeof u.password === 'string' && !u.password.startsWith(PASSWORD_HASH_PREFIX)) {
       u.password = hashPassword(u.password);
+      // Legacy/plaintext (incl. seeded demo) passwords must be rotated on first real login.
+      if (u.mustChangePassword === undefined) u.mustChangePassword = true;
       changed = true;
     }
   }
@@ -156,6 +184,7 @@ function prepareStaffBody(body) {
   const out = { ...(body || {}) };
   if (typeof out.password === 'string' && out.password.length > 0 && !out.password.startsWith(PASSWORD_HASH_PREFIX)) {
     out.password = hashPassword(out.password);
+    if (out.mustChangePassword === undefined) out.mustChangePassword = true;
   }
   return out;
 }
@@ -222,7 +251,26 @@ router.post('/auth/login', (req, res) => {
     staff: stripSecrets(user), tenant, viewTenantId: null,
     expiresAt: Date.now() + SESSION_TTL_MS
   };
-  res.json({ staff: stripSecrets(user), tenant: safeTenant(tenant), token });
+  res.json({ staff: stripSecrets(user), tenant: safeTenant(tenant), token, mustChangePassword: !!user.mustChangePassword });
+});
+
+router.post('/auth/change-password', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const { currentPassword, newPassword } = req.body || {};
+  if (!newPassword || String(newPassword).length < 8) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+  }
+  const user = db.staff.find((u) => String(u.id) === String(s.staff.id));
+  if (!user) return res.status(404).json({ error: 'Staff record not found.' });
+  if (!currentPassword || !verifyPassword(String(currentPassword), user.password)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+  user.password = hashPassword(String(newPassword));
+  user.mustChangePassword = false;
+  save();
+  s.staff = stripSecrets(user);
+  res.json({ ok: true, staff: stripSecrets(user) });
 });
 
 router.post('/auth/logout', (req, res) => {
@@ -360,6 +408,10 @@ router.post('/webhooks/whatsapp', (req, res) => {
           purpose: 'Patient requested WhatsApp marketing opt-out', source: 'whatsapp_inbound',
           withdrawnAt: new Date().toISOString(), capturedAt: new Date().toISOString()
         });
+        db.botLogs.push({ id: nextId(), tenantId: tenant.id, phone: from, patientId: patient?.id || null, flow: 'opt-out', inbound: inboundText, draftId: null, outcome: 'opt-out-recorded', createdAt: new Date().toISOString() });
+      } else if (inboundText.trim()) {
+        // Draft-only bot: classify + draft into the approval queue. NEVER auto-send.
+        createBotDraft({ tenantId: tenant.id, patient, phone: from, inboundText, source: 'webhook' });
       }
     }
   }
@@ -572,7 +624,224 @@ function findEffectiveConsent(tenantId, patient, phone, category) {
 //   * free-form text only delivers inside Meta's 24-hour service window —
 //     clinics that need reminders outside it should send via an approved
 //     template (POST /whatsapp/send { template }) once Meta approves one.
-const JOB_TYPES = new Set(['all', 'appointment-reminders', 'recall-sends']);
+// ---- WhatsApp bot: draft-only + human-approve queue (research/18) ----
+// createBotDraft classifies the inbound text, builds a Hinglish draft via
+// server/bot.js, stores it as PENDING and logs the exchange for weekly human
+// review. Nothing is ever sent from here; sends happen only in
+// POST /bot/drafts/:id/approve via the shared deliverWhatsApp gate.
+function createBotDraft({ tenantId, patient, phone, inboundText, source, flowOverride = null, categoryOverride = null }) {
+  const settings = tenantSettings(tenantId);
+  const cls = flowOverride
+    ? { flow: flowOverride, escalate: flowOverride === 'medical-escalation', reason: `Automation flow: ${flowOverride}` }
+    : bot.classify(inboundText);
+  const built = bot.buildDraft({
+    flow: cls.flow, clinic: settings.clinicName || 'clinic',
+    patientName: patient?.name || '', services: settings.services || [],
+    hours: settings.hours || '09:00 - 18:00', inboundText
+  });
+  const draft = {
+    id: nextId(), tenantId, patientId: patient?.id || null, phone,
+    flow: cls.flow, escalate: !!cls.escalate, reason: cls.reason, source: source || 'manual',
+    inbound: String(inboundText || '').slice(0, 1000),
+    draftText: built.text, blocked: !!built.blocked, blockReason: built.reason || null,
+    category: categoryOverride || (cls.flow === 'recall' || cls.flow === 'review-ask' ? 'marketing' : 'utility'),
+    status: built.blocked ? 'blocked' : 'pending',
+    createdAt: new Date().toISOString(), decidedAt: null, decidedBy: null, messageId: null, sendError: null
+  };
+  db.botDrafts.push(draft);
+  db.botLogs.push({
+    id: nextId(), tenantId, phone, patientId: draft.patientId, flow: cls.flow,
+    inbound: draft.inbound, draftId: draft.id, outcome: built.blocked ? 'blocked' : 'draft-pending',
+    createdAt: draft.createdAt
+  });
+  return draft;
+}
+
+router.post('/bot/draft', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const tenantId = tid(req);
+  if (tenantId === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const phone = normalizePhone(req.body?.phone);
+  const text = String(req.body?.text || '').trim();
+  if (!phone) return res.status(400).json({ error: 'A valid 10-digit Indian mobile number is required.' });
+  if (!text) return res.status(400).json({ error: 'Inbound message text is required.' });
+  if (bot.STOP_RE.test(text)) return res.status(400).json({ error: 'STOP is an opt-out, not a draft. Recorded via webhook consent withdrawal.' });
+  const patient = sc(db.patients, tenantId).find((p) => p.phone === phone);
+  const draft = createBotDraft({ tenantId, patient, phone, inboundText: text, source: 'manual' });
+  save();
+  res.status(201).json({ draft });
+});
+
+router.get('/bot/drafts', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const status = String(req.query.status || '');
+  let rows = sc(db.botDrafts, tid(req));
+  if (status) rows = rows.filter((d) => d.status === status);
+  res.json(rows.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+});
+
+router.get('/bot/logs', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  res.json(sc(db.botLogs, tid(req)).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
+});
+
+router.post('/bot/drafts/:id/approve', async (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const draft = db.botDrafts.find((d) => String(d.id) === String(req.params.id));
+  if (!draft) return res.status(404).json({ error: 'Draft not found.' });
+  const t = tid(req);
+  if (t !== null && String(draft.tenantId) !== String(t)) return res.status(403).json({ error: 'This draft belongs to another clinic.' });
+  if (draft.status !== 'pending') return res.status(400).json({ error: `Draft is already ${draft.status}.` });
+  const edited = typeof req.body?.editedText === 'string' ? req.body.editedText.trim() : '';
+  const text = edited || draft.draftText;
+  if (!text) return res.status(400).json({ error: 'No draft text to send.' });
+  if (bot.containsBanned(text)) return res.status(400).json({ error: 'Message contains a banned word/claim (painless/best/100%/guarantee/discount). Edit it before approving.' });
+  const patient = sc(db.patients, draft.tenantId).find((p) => p.phone === draft.phone);
+  const result = await deliverWhatsApp({
+    tenantId: draft.tenantId, patient, phone: draft.phone, category: draft.category,
+    payload: { messaging_product: 'whatsapp', type: 'text', text: { preview_url: false, body: text } }
+  });
+  draft.decidedAt = new Date().toISOString();
+  draft.decidedBy = s.staff.email || s.staff.name || 'staff';
+  if (result.ok) {
+    draft.status = 'sent'; draft.messageId = result.message.id; draft.sentText = text;
+    db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'approved-sent', createdAt: draft.decidedAt });
+    save();
+    return res.json({ draft });
+  }
+  // Honest failure — draft stays pending so staff can fix config/consent and retry.
+  draft.sendError = result.reason || result.error || 'send-failed';
+  db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: `approve-send-failed:${draft.sendError}`, createdAt: draft.decidedAt });
+  save();
+  if (result.skipped && result.reason === 'whatsapp-not-configured') return res.status(503).json({ error: 'WhatsApp is not configured. Add the Meta access token and phone number ID in Settings. Draft kept pending — nothing was sent.', draft });
+  if (result.skipped && result.reason === 'no-consent') return res.status(403).json({ error: `No ${draft.category} consent is on file for this number. Draft kept pending — nothing was sent.`, draft });
+  return res.status(502).json({ error: result.error || 'WhatsApp provider rejected the message.', draft });
+});
+
+router.post('/bot/drafts/:id/reject', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const draft = db.botDrafts.find((d) => String(d.id) === String(req.params.id));
+  if (!draft) return res.status(404).json({ error: 'Draft not found.' });
+  const t = tid(req);
+  if (t !== null && String(draft.tenantId) !== String(t)) return res.status(403).json({ error: 'This draft belongs to another clinic.' });
+  if (draft.status !== 'pending') return res.status(400).json({ error: `Draft is already ${draft.status}.` });
+  draft.status = 'rejected';
+  draft.decidedAt = new Date().toISOString();
+  draft.decidedBy = s.staff.email || s.staff.name || 'staff';
+  db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'rejected', createdAt: draft.decidedAt });
+  save();
+  res.json({ draft });
+});
+
+// ---- Automations executor ----
+// Runs the tenant's ACTIVE automation rows by their `key` (see AUTOMATION_RULES
+// in server/bot.js). 'direct' rules attempt a send through deliverWhatsApp
+// (consent + Meta-config gated — honest skip without config, never fake-sent).
+// 'approval' rules only create PENDING drafts. 'internal' rules create a task.
+// Banned rules are purged at load and refused here too. Idempotent per
+// (ruleKey, recordId) via jobRef / existing-draft check.
+function automationCandidates(ruleKey, tenantId, today) {
+  const P = (arr) => sc(arr || [], tenantId);
+  switch (ruleKey) {
+    case 'appointment_reminder':
+      return P(db.appointments).filter((a) => a.date === istAddDays(today, 1) && !INACTIVE_APPT.has(String(a.status || '').toLowerCase()))
+        .map((record) => ({ record, patientId: record.patientId, ref: `appt-reminder-${record.id}` }));
+    case 'recall_nudge':
+      return P(db.recall).filter((r) => String(r.status || '').toLowerCase() !== 'sent' && isIsoDate(r.dueDate) && r.dueDate <= today)
+        .map((record) => ({ record, patientId: record.patientId, ref: `recall-send-${record.id}` }));
+    case 'birthday_wish':
+      return P(db.patients).filter((p) => String(p.dob || '').slice(5) === today.slice(5))
+        .map((record) => ({ record, patientId: record.id, ref: `birthday-${record.id}-${today.slice(0, 4)}` }));
+    case 'new_lead_welcome':
+      return P(db.leads).filter((l) => ['new', ''].includes(String(l.status || 'new').toLowerCase()))
+        .map((record) => ({ record, patientId: null, phone: record.phone, ref: `lead-welcome-${record.id}` }));
+    case 'post_treatment':
+      return P(db.appointments).filter((a) => String(a.status || '').toLowerCase() === 'completed' && a.date === istAddDays(today, -2))
+        .map((record) => ({ record, patientId: record.patientId, ref: `post-treatment-${record.id}` }));
+    case 'review_request':
+      return P(db.appointments).filter((a) => String(a.status || '').toLowerCase() === 'completed' && a.date === istAddDays(today, -1))
+        .map((record) => ({ record, patientId: record.patientId, ref: `review-ask-${record.id}` }));
+    case 'no_show_recovery':
+      return P(db.appointments).filter((a) => ['no-show', 'no show'].includes(String(a.status || '').toLowerCase()))
+        .map((record) => ({ record, patientId: record.patientId, ref: `no-show-${record.id}` }));
+    case 'payment_reminder':
+      return P(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'overdue')
+        .map((record) => ({ record, patientId: record.patientId, ref: `payment-reminder-${record.id}` }));
+    case 'new_patient_onboarding':
+      return P(db.patients).filter((p) => String(p.created_date || p.registeredOn || '').slice(0, 10) === today)
+        .map((record) => ({ record, patientId: record.id, ref: `onboarding-${record.id}` }));
+    default:
+      return [];
+  }
+}
+
+async function runAutomations({ dryRun = false, limit = JOB_DEFAULT_LIMIT, tenantIds = [] }) {
+  const today = istToday();
+  const results = [];
+  const totals = { planned: 0, sent: 0, drafts: 0, tasks: 0, skipped: 0, failed: 0, processed: 0 };
+  const reasons = {};
+  let seen = 0;
+  for (const tenantId of tenantIds) {
+    const tenant = db.tenants.find((t) => String(t.id) === String(tenantId));
+    if (!tenant || String(tenant.status || '').toLowerCase() === 'suspended') continue;
+    const clinic = tenantSettings(tenantId).clinicName || tenant.name;
+    const rules = sc(db.automations || [], tenantId).filter((r) => r.active && !bot.isBannedRule(r));
+    for (const rule of rules) {
+      const def = bot.AUTOMATION_RULES[rule.key];
+      if (!def) { results.push({ tenantId, rule: rule.name, outcome: 'skipped', reason: 'unknown-rule-key' }); totals.skipped += 1; continue; }
+      if (def.sendMode === 'internal') {
+        if (!dryRun) {
+          db.tasks = db.tasks || [];
+          db.tasks.push({ id: nextId(), tenantId, title: `${def.label}: ${clinic} monthly summary taiyaar karo`, status: 'Open', dueDate: today, created_date: new Date().toISOString() });
+          rule.executions = (rule.executions || 0) + 1; rule.lastRun = today;
+        }
+        totals.tasks += 1;
+        results.push({ tenantId, rule: rule.name, outcome: dryRun ? 'planned' : 'task-created' });
+        continue;
+      }
+      for (const cand of automationCandidates(rule.key, tenantId, today)) {
+        if (seen >= limit) break;
+        seen += 1;
+        const patient = cand.patientId != null
+          ? sc(db.patients, tenantId).find((p) => String(p.id) === String(cand.patientId))
+          : sc(db.patients, tenantId).find((p) => p.phone === normalizePhone(cand.phone));
+        const phone = patient?.phone || normalizePhone(cand.phone);
+        const base = { tenantId, rule: rule.name, key: rule.key, patientId: patient?.id ?? cand.patientId ?? null, patientName: patient?.name || cand.record?.name || 'Unknown', phone, ref: cand.ref };
+        if (!phone) { totals.skipped += 1; reasons['no-phone'] = (reasons['no-phone'] || 0) + 1; results.push({ ...base, outcome: 'skipped', reason: 'no-phone' }); continue; }
+        if (def.sendMode === 'approval') {
+          const exists = db.botDrafts.some((d) => String(d.tenantId) === String(tenantId) && d.automationRef === cand.ref && ['pending', 'sent'].includes(d.status));
+          if (exists) { totals.skipped += 1; reasons['already-drafted'] = (reasons['already-drafted'] || 0) + 1; results.push({ ...base, outcome: 'skipped', reason: 'already-drafted' }); continue; }
+          if (dryRun) { totals.planned += 1; results.push({ ...base, outcome: 'planned-draft' }); continue; }
+          const draft = createBotDraft({ tenantId, patient, phone, inboundText: `[automation:${rule.key}]`, source: 'automation', flowOverride: def.flow, categoryOverride: def.category });
+          draft.automationRef = cand.ref;
+          rule.executions = (rule.executions || 0) + 1; rule.lastRun = today;
+          totals.drafts += 1;
+          results.push({ ...base, outcome: 'draft-created', draftId: draft.id });
+          continue;
+        }
+        // direct mode — still fully gated by deliverWhatsApp
+        if (jobAlreadySent(tenantId, cand.ref)) { totals.skipped += 1; reasons['already-sent'] = (reasons['already-sent'] || 0) + 1; results.push({ ...base, outcome: 'skipped', reason: 'already-sent' }); continue; }
+        const built = bot.buildDraft({ flow: def.flow, clinic, patientName: patient?.name || '', services: tenantSettings(tenantId).services || [], hours: tenantSettings(tenantId).hours, inboundText: '' });
+        if (built.blocked) { totals.failed += 1; results.push({ ...base, outcome: 'failed', error: built.reason }); continue; }
+        const outcome = await deliverWhatsApp({ tenantId, patient, phone, category: def.category, jobRef: cand.ref, dryRun, payload: { messaging_product: 'whatsapp', type: 'text', text: { preview_url: false, body: built.text } } });
+        if (outcome.ok && outcome.dryRun) { totals.planned += 1; results.push({ ...base, outcome: 'planned' }); }
+        else if (outcome.ok) { totals.sent += 1; rule.executions = (rule.executions || 0) + 1; rule.lastRun = today; results.push({ ...base, outcome: 'sent', messageId: outcome.message.id }); }
+        else if (outcome.skipped) { totals.skipped += 1; reasons[outcome.reason] = (reasons[outcome.reason] || 0) + 1; results.push({ ...base, outcome: 'skipped', reason: outcome.reason }); }
+        else { totals.failed += 1; results.push({ ...base, outcome: 'failed', error: outcome.error }); }
+      }
+    }
+  }
+  if (!dryRun) save();
+  totals.processed = seen;
+  return { ok: true, job: { type: 'automations', dryRun, limit, ranOn: today }, tenants: tenantIds, totals, reasons, results };
+}
+
+const JOB_TYPES = new Set(['all', 'appointment-reminders', 'recall-sends', 'automations']);
 const SENT_LIKE = new Set(['sent', 'queued', 'simulated', 'delivered', 'read']);
 const JOB_DEFAULT_DAYS = 1;   // reminders for today + tomorrow
 const JOB_MAX_DAYS = 14;
@@ -708,7 +977,7 @@ async function runReminderJob({ type = 'all', dryRun = false, days = JOB_DEFAULT
 router.post('/jobs/run', async (req, res) => {
   const { type = 'all', dryRun = false, days = JOB_DEFAULT_DAYS, limit = JOB_DEFAULT_LIMIT } = req.body || {};
   if (!JOB_TYPES.has(type)) {
-    return res.status(400).json({ error: "Unknown job type. Use 'appointment-reminders', 'recall-sends' or 'all'." });
+    return res.status(400).json({ error: "Unknown job type. Use 'appointment-reminders', 'recall-sends', 'automations' or 'all'." });
   }
   if (typeof dryRun !== 'boolean') return res.status(400).json({ error: 'dryRun must be true or false.' });
   if (!Number.isInteger(days) || days < 0 || days > JOB_MAX_DAYS) {
@@ -734,6 +1003,7 @@ router.post('/jobs/run', async (req, res) => {
     tenantIds = t === null ? db.tenants.map((x) => x.id) : [t];
   }
   try {
+    if (type === 'automations') return res.json(await runAutomations({ dryRun, limit, tenantIds }));
     res.json(await runReminderJob({ type, dryRun, days, limit, tenantIds }));
   } catch (e) {
     console.error('[jobs/run] failed:', String(e.message || e).slice(0, 200));
@@ -758,6 +1028,42 @@ router.post('/privacy/requests', (req, res) => {
   db.legalRequests.push(item); save();
   res.status(201).json({ ok: true, requestId: item.id, message: 'Your request has been recorded. The clinic will verify your identity before taking action.' });
 });
+
+// ---- EMI / staged payments (research/10 #11, research/21 C3) ----
+// Schedule only — no interest/charge claim is made by the system. The clinic
+// decides its own terms; the schedule simply splits the invoice amount.
+const EMI_MONTHS_ALLOWED = new Set([2, 3, 4, 6, 9, 12]);
+function buildEmiSchedule(amount, months, startIso) {
+  const total = Math.round(Number(amount) || 0);
+  const base = Math.floor(total / months);
+  const out = [];
+  const [y, m, d] = String(startIso || istToday()).slice(0, 10).split('-').map(Number);
+  for (let i = 0; i < months; i++) {
+    const dt = new Date(Date.UTC(y, m - 1 + i, d));
+    out.push({
+      n: i + 1,
+      dueDate: dt.toISOString().slice(0, 10),
+      amount: i === months - 1 ? total - base * (months - 1) : base,
+      status: 'Pending'
+    });
+  }
+  return out;
+}
+function applyInvoicePlan(body) {
+  // Returns an error string or null; mutates body to attach the EMI schedule.
+  if (body.paymentPlan === undefined) return null;
+  if (!['Full', 'EMI'].includes(body.paymentPlan)) return 'Invalid payment plan. Use Full or EMI.';
+  if (body.paymentPlan === 'EMI') {
+    const months = Number(body.emiMonths);
+    if (!EMI_MONTHS_ALLOWED.has(months)) return 'EMI months must be one of 2, 3, 4, 6, 9, 12.';
+    body.emiMonths = months;
+    if (body.amount !== undefined) body.emiSchedule = buildEmiSchedule(body.amount, months, body.date);
+  } else {
+    body.emiMonths = null;
+    body.emiSchedule = [];
+  }
+  return null;
+}
 
 // ---- Generic CRUD (tenant-scoped) ----
 TABLES.forEach((t) => {
@@ -794,10 +1100,23 @@ TABLES.forEach((t) => {
     }
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
+    if (t === 'automations') {
+      if (bot.isBannedRule(body)) return res.status(400).json({ error: 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be created.' });
+      if (body.key !== undefined && !bot.AUTOMATION_RULES[body.key]) return res.status(400).json({ error: 'Unknown automation key. Use a registered rule key.' });
+    }
     // Basic sanity validation for money-bearing fields.
     if (t === 'invoices' && body.amount !== undefined) {
       const amt = Number(body.amount);
       if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid invoice amount.' });
+      body.amount = amt;
+    }
+    if (t === 'invoices') {
+      const planErr = applyInvoicePlan(body);
+      if (planErr) return res.status(400).json({ error: planErr });
+    }
+    if (t === 'expenses' && body.amount !== undefined) {
+      const amt = Number(body.amount);
+      if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid expense amount.' });
       body.amount = amt;
     }
     const stamp = TENANT_TABLES.has(t) ? { tenantId: tid(req) || PUBLIC_TENANT } : {};
@@ -826,9 +1145,21 @@ TABLES.forEach((t) => {
     }
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
+    if (t === 'automations' && bot.isBannedRule({ ...arr[i], ...body })) {
+      return res.status(400).json({ error: 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be saved.' });
+    }
     if (t === 'invoices' && body.amount !== undefined) {
       const amt = Number(body.amount);
       if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid invoice amount.' });
+      body.amount = amt;
+    }
+    if (t === 'invoices') {
+      const planErr = applyInvoicePlan(body);
+      if (planErr) return res.status(400).json({ error: planErr });
+    }
+    if (t === 'expenses' && body.amount !== undefined) {
+      const amt = Number(body.amount);
+      if (!Number.isFinite(amt) || amt < 0) return res.status(400).json({ error: 'Invalid expense amount.' });
       body.amount = amt;
     }
     arr[i] = { ...arr[i], ...body };
@@ -1367,4 +1698,253 @@ router.post('/portal/register', (req, res) => {
 
 // runReminderJob is exported so an in-process scheduler (or a script that
 // shares this DB) can run jobs without going through HTTP.
+// ---- Razorpay payment links (research/22: official razorpay-node, MIT, KEEP) ----
+// Code-ready only: without the CLINIC's own Razorpay KYC keys (keyId/keySecret
+// in Integrations) the endpoint refuses with an honest 503 — it never invents
+// a link and never marks an invoice paid. Money goes to the clinic's Razorpay
+// account; the agency never touches it.
+function razorpayConfigFor(tenantId) {
+  const tn = (db.tenants || []).find((x) => String(x.id) === String(tenantId));
+  return (tn && tn.integrations && tn.integrations.razorpay && tn.integrations.razorpay.config) || {};
+}
+
+router.post('/invoices/:id/payment-link', async (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const invoice = sc(db.invoices, t).find((x) => String(x.id) === req.params.id);
+  if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
+  if (String(invoice.status || '').toLowerCase() === 'paid') {
+    return res.status(400).json({ error: 'This invoice is already paid.' });
+  }
+  const cfg = razorpayConfigFor(t);
+  if (!cfg.keyId || !cfg.keySecret) {
+    return res.status(503).json({ error: 'Razorpay is not configured. The clinic must complete its own Razorpay KYC and add its Key ID + Key Secret under Admin → Integrations. No payment link was created.' });
+  }
+  const patient = sc(db.patients, t).find((p) => String(p.id) === String(invoice.patientId));
+  try {
+    const Razorpay = require('razorpay');
+    const rzp = new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret });
+    const link = await rzp.paymentLink.create({
+      amount: Math.round(Number(invoice.amount) * 100), // paise
+      currency: 'INR',
+      description: `Invoice ${invoice.number || invoice.id} — ${String(invoice.items || 'dental treatment').slice(0, 100)}`,
+      customer: {
+        name: patient ? String(patient.name).slice(0, 80) : 'Patient',
+        contact: patient && patient.phone ? '91' + patient.phone : undefined,
+        email: patient && patient.email ? patient.email : undefined
+      },
+      notify: { sms: false, email: false }, // clinic shares the link itself (e.g. WhatsApp) — no silent sends
+      notes: { invoiceId: String(invoice.id), tenantId: String(t), invoiceNumber: String(invoice.number || '') }
+    });
+    const record = {
+      id: nextId(), tenantId: t, invoiceId: invoice.id, patientId: invoice.patientId,
+      provider: 'razorpay', providerId: link.id, shortUrl: link.short_url,
+      amount: Number(invoice.amount), status: 'created', createdAt: new Date().toISOString()
+    };
+    db.paymentLinks.push(record);
+    invoice.paymentLinkId = record.id;
+    save();
+    res.json({ ok: true, paymentLink: { id: record.id, shortUrl: record.shortUrl, status: record.status } });
+  } catch (e) {
+    console.error('[razorpay] payment link failed:', String(e.message || e).slice(0, 200));
+    return res.status(502).json({ error: 'Razorpay rejected the payment-link request. Check the clinic keys and try again. No link was created and the invoice is unchanged.' });
+  }
+});
+
+// Razorpay webhook — the ONLY path that auto-marks an invoice Paid, and only
+// after HMAC signature verification with the clinic's webhook secret.
+router.post('/webhooks/razorpay', (req, res) => {
+  const signature = req.headers['x-razorpay-signature'];
+  const raw = req.rawBody || Buffer.from(JSON.stringify(req.body || {}));
+  if (typeof signature !== 'string' || !signature) return res.sendStatus(403);
+  let tenant = null;
+  for (const tn of db.tenants || []) {
+    const secret = tn.integrations && tn.integrations.razorpay && tn.integrations.razorpay.config && tn.integrations.razorpay.config.webhookSecret;
+    if (!secret) continue;
+    const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+    const a = Buffer.from(signature); const b = Buffer.from(expected);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) { tenant = tn; break; }
+  }
+  if (!tenant) return res.sendStatus(403);
+  const event = req.body && req.body.event;
+  const entity = (req.body && req.body.payload && ((req.body.payload.payment_link && req.body.payload.payment_link.entity) || (req.body.payload.payment && req.body.payload.payment.entity))) || {};
+  if (event === 'payment_link.paid' || event === 'payment.captured') {
+    const notes = entity.notes || {};
+    const linkRec = (db.paymentLinks || []).find((l) =>
+      String(l.tenantId) === String(tenant.id) &&
+      (String(l.providerId) === String(entity.id) || (notes.invoiceId && String(l.invoiceId) === String(notes.invoiceId)))
+    );
+    const invoiceId = (linkRec && linkRec.invoiceId) || notes.invoiceId;
+    const invoice = invoiceId ? sc(db.invoices, tenant.id).find((x) => String(x.id) === String(invoiceId)) : null;
+    if (linkRec) { linkRec.status = 'paid'; linkRec.paidAt = new Date().toISOString(); }
+    if (invoice && String(invoice.status || '').toLowerCase() !== 'paid') {
+      invoice.status = 'Paid';
+      invoice.paidVia = 'Razorpay';
+      invoice.paidAt = new Date().toISOString();
+    }
+    if (linkRec || invoice) save();
+  }
+  return res.sendStatus(200);
+});
+
+// ---- Online intake form (research/21 D5) — public, tenant 1 ----
+// Patient fills details before the visit. Creates/updates the patient record
+// by phone and stores the submission for staff review. No medical advice.
+router.post('/intake', (req, res) => {
+  if (publicRateLimited(req, 'intake', 20)) {
+    return res.status(429).json({ error: 'Too many submissions. Please try again later.' });
+  }
+  const { name, phone, email, age, gender, chiefComplaint, allergies, medicalHistory, consentGiven } = req.body || {};
+  if (!name || !phone) return res.status(400).json({ error: 'Name and phone are required.' });
+  if (consentGiven !== true) return res.status(400).json({ error: 'Please accept the privacy notice to continue.' });
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedPhone) return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+  const submission = {
+    id: nextId(), tenantId: PUBLIC_TENANT, name: String(name).slice(0, 80), phone: normalizedPhone,
+    email: String(email || '').slice(0, 120),
+    age: age === undefined || age === null || age === '' ? null : Number(age) || null,
+    gender: String(gender || '').slice(0, 20),
+    chiefComplaint: String(chiefComplaint || '').slice(0, 1000),
+    allergies: String(allergies || '').slice(0, 500),
+    medicalHistory: String(medicalHistory || '').slice(0, 1000),
+    status: 'New', createdAt: new Date().toISOString()
+  };
+  db.intakeSubmissions.push(submission);
+  let patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === normalizedPhone);
+  if (!patient) {
+    patient = {
+      id: nextId(), tenantId: PUBLIC_TENANT, name: submission.name, phone: normalizedPhone,
+      email: submission.email, age: submission.age, gender: submission.gender,
+      lastVisit: istToday(), status: 'Active', notes: ''
+    };
+    db.patients.push(patient);
+  }
+  patient.allergies = submission.allergies;
+  patient.medicalHistory = submission.medicalHistory;
+  patient.chiefComplaint = submission.chiefComplaint;
+  patient.intakeCompletedAt = submission.createdAt;
+  submission.patientId = patient.id;
+  db.consentLogs = db.consentLogs || [];
+  db.consentLogs.push({
+    id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient.id,
+    scope: 'service', consentType: 'intake_privacy_notice', purpose: 'Online intake form before visit',
+    policyVersion: BOOKING_CONSENT_VERSION, source: 'public_intake', capturedAt: submission.createdAt
+  });
+  save();
+  res.status(201).json({ ok: true, intakeId: submission.id, message: 'Thank you. The clinic has received your details.' });
+});
+
+// ---- Waitlist auto-fill (research/21 D4) — approval-gated, never auto-sends ----
+// Cancelled future slots are matched to Waiting entries; each match becomes a
+// PendingApproval offer. Only a staff Approve creates the appointment (after
+// re-checking the slot is still open). No message is sent by this code.
+function slotOpenForTenant(tenantId, date, time, dentistId) {
+  return !sc(db.appointments, tenantId).some((a) =>
+    a.date === date && a.time === time
+    && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())
+    && (a.dentistId == null || dentistId == null || String(a.dentistId) === String(dentistId))
+  );
+}
+
+router.post('/waitlist/offers/generate', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const today = istToday();
+  const cancelled = sc(db.appointments, t)
+    .filter((a) => String(a.status || '').toLowerCase() === 'cancelled' && isIsoDate(a.date) && a.date >= today)
+    .sort((a, b) => String(a.date + a.time).localeCompare(String(b.date + b.time)));
+  const waiting = sc(db.waitlist, t)
+    .filter((w) => String(w.status || 'Waiting') === 'Waiting')
+    .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
+  const created = [];
+  for (const appt of cancelled) {
+    if (!slotOpenForTenant(t, appt.date, appt.time, appt.dentistId)) continue;
+    const match = waiting.find((w) =>
+      (!w.preferredDate || w.preferredDate === appt.date) &&
+      !created.some((o) => String(o.waitlistId) === String(w.id)) &&
+      !(db.waitlistOffers || []).some((o) => String(o.waitlistId) === String(w.id) && o.date === appt.date && o.time === appt.time && ['PendingApproval', 'Approved'].includes(o.status))
+    );
+    if (!match) continue;
+    const offer = {
+      id: nextId(), tenantId: t, waitlistId: match.id, patientId: match.patientId || null,
+      name: match.name || '', phone: match.phone || '', service: match.service || appt.procedure || '',
+      cancelledAppointmentId: appt.id, date: appt.date, time: appt.time, dentistId: appt.dentistId || null,
+      status: 'PendingApproval', createdAt: new Date().toISOString()
+    };
+    db.waitlistOffers.push(offer);
+    created.push(offer);
+  }
+  if (created.length) save();
+  res.json({ ok: true, offers: created, note: 'Offers are drafts for staff approval. Nothing was sent to any patient.' });
+});
+
+router.post('/waitlist/offers/:id/approve', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const offer = sc(db.waitlistOffers, t).find((x) => String(x.id) === req.params.id);
+  if (!offer) return res.status(404).json({ error: 'Offer not found.' });
+  if (offer.status !== 'PendingApproval') return res.status(400).json({ error: 'This offer is no longer pending.' });
+  if (!slotOpenForTenant(t, offer.date, offer.time, offer.dentistId)) {
+    offer.status = 'Expired';
+    save();
+    return res.status(409).json({ error: 'That slot has just been booked. The offer was closed.' });
+  }
+  let patient = offer.patientId ? sc(db.patients, t).find((p) => String(p.id) === String(offer.patientId)) : null;
+  if (!patient && offer.phone) patient = sc(db.patients, t).find((p) => p.phone === normalizePhone(offer.phone));
+  if (!patient) return res.status(400).json({ error: 'Patient record not found for this waitlist entry. Add the patient first.' });
+  const appt = {
+    id: nextId(), tenantId: t, patientId: patient.id, dentistId: offer.dentistId || null,
+    date: offer.date, time: offer.time, type: 'checkup', procedure: String(offer.service || 'checkup').slice(0, 120),
+    fee: 0, status: 'Scheduled', source: 'waitlist'
+  };
+  db.appointments.push(appt);
+  offer.status = 'Approved';
+  offer.appointmentId = appt.id;
+  const entry = sc(db.waitlist, t).find((w) => String(w.id) === String(offer.waitlistId));
+  if (entry) entry.status = 'Booked';
+  save();
+  res.json({ ok: true, appointment: { id: appt.id, date: appt.date, time: appt.time, status: appt.status } });
+});
+
+router.post('/waitlist/offers/:id/reject', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const offer = sc(db.waitlistOffers, t).find((x) => String(x.id) === req.params.id);
+  if (!offer) return res.status(404).json({ error: 'Offer not found.' });
+  offer.status = 'Rejected';
+  save();
+  res.json({ ok: true });
+});
+
+// ---- Missed-call rescue log (research/21 D3) — MANUAL log, no telephony ----
+// Staff enter missed calls by hand (from the clinic phone). Creating a
+// callback task is the only automation — no call/WhatsApp is sent by this code.
+router.post('/missed-calls/:id/callback-task', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const call = sc(db.missedCalls, t).find((x) => String(x.id) === req.params.id);
+  if (!call) return res.status(404).json({ error: 'Missed-call entry not found.' });
+  if (call.taskId) return res.status(400).json({ error: 'A callback task already exists for this entry.' });
+  const task = {
+    id: nextId(), tenantId: t, created_date: new Date().toISOString(),
+    title: `Callback missed call: ${call.name || 'Unknown'} (${call.phone || ''})`,
+    assignee: 'Reception', due: istToday(), status: 'pending', source: 'missed-call', missedCallId: call.id
+  };
+  db.tasks.push(task);
+  call.status = 'CallbackScheduled';
+  call.taskId = task.id;
+  save();
+  res.json({ ok: true, task: { id: task.id, title: task.title, status: task.status } });
+});
+
 module.exports = { router, runReminderJob };

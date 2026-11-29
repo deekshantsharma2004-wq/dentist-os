@@ -12,7 +12,7 @@ export function Button({ className, variant = 'primary', size = 'default', ...pr
     ghost: 'text-foreground hover:bg-muted',
     destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
   };
-  const sizes = { sm: 'h-8 px-3 text-xs', default: 'h-10 px-4 text-sm', lg: 'h-11 px-6 text-base' };
+  const sizes = { sm: 'min-h-[44px] px-3 text-xs', default: 'min-h-[44px] px-4 text-sm', lg: 'min-h-[48px] px-6 text-base' };
   return (
     <button
       className={cn(
@@ -58,7 +58,9 @@ export function statusVariant(s) {
     Overdue: 'destructive', Active: 'success', Inactive: 'default', Proposed: 'info',
     Due: 'warning', Sent: 'success', New: 'info', Contacted: 'warning', Converted: 'success',
     Lost: 'destructive', published: 'success', pending: 'warning', responded: 'info',
-    Trial: 'warning', Draft: 'default', Low: 'destructive', InStock: 'success'
+    Trial: 'warning', Draft: 'default', Low: 'destructive', InStock: 'success',
+    'In Production': 'warning', 'Trial Fit': 'info', Delivered: 'success', Remake: 'destructive',
+    Approved: 'success', Accepted: 'success', Declined: 'destructive'
   };
   return m[s] || 'default';
 }
@@ -80,7 +82,7 @@ export function Input({ className, ...props }) {
   return (
     <input
       className={cn(
-        'flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex min-h-[44px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className
       )}
       {...props}
@@ -105,7 +107,7 @@ export function Select({ className, children, ...props }) {
   return (
     <select
       className={cn(
-        'flex h-10 w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'flex min-h-[44px] w-full rounded-md border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className
       )}
       {...props}

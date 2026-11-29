@@ -9,8 +9,15 @@ const fallback = {
 };
 
 function LegalShell({ title, eyebrow, children, settings }) {
+  const isDraft = !settings?.legalProfile?.privacyNoticeVersion || /draft/i.test(settings.legalProfile.privacyNoticeVersion);
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
+      {isDraft && (
+        <p className="mb-6 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
+          <strong>DRAFT — not lawyer-approved.</strong> This is a template for the clinic to complete
+          and get approved by its lawyer before real patient data is processed.
+        </p>
+      )}
       <PageHeader title={title} subtitle={`${eyebrow} · Please review the clinic-specific details before publishing.`} />
       <div className="mt-8 space-y-6">{children}</div>
       <p className="mt-10 text-xs text-muted-foreground">Last updated: {settings?.legalProfile?.policyEffectiveDate || 'Clinic configuration required'} · Policy version: {settings?.legalProfile?.privacyNoticeVersion || 'Draft'}</p>

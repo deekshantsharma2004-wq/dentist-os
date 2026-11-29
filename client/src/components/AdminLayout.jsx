@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
-import { HeartPulse, Bell, LogOut, Building2 } from 'lucide-react';
+import { HeartPulse, Bell, LogOut, Building2, Menu, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { getSession, clearSession, updateSession, applyTenantTheme, ROLE_LABELS } from '../lib/auth';
 
@@ -15,17 +15,27 @@ const groups = [
       { to: '/admin/appointments', label: 'Appointments', roles: ['admin', 'front', 'dentist'] },
       { to: '/admin/treatment-plans', label: 'Treatment Plans', roles: ['admin', 'dentist'] },
       { to: '/admin/tooth-chart', label: 'Tooth Chart', roles: ['admin', 'dentist'] },
-      { to: '/admin/dentists', label: 'Dentists', roles: ['admin'] }
+      { to: '/admin/dentists', label: 'Dentists', roles: ['admin'] },
+      { to: '/admin/lab-tracker', label: 'Lab Tracker', roles: ['admin', 'dentist', 'front'] },
+      { to: '/admin/prescriptions', label: 'Prescriptions', roles: ['admin', 'dentist'] },
+      { to: '/admin/clinical-notes', label: 'Clinical Notes', roles: ['admin', 'dentist'] },
+      { to: '/admin/consents', label: 'Consent & Estimates', roles: ['admin', 'dentist', 'front'] }
     ]
   },
-  { label: 'FINANCIAL', items: [{ to: '/admin/invoices', label: 'Invoices', roles: ['admin', 'front'] }] },
+  { label: 'FINANCIAL', items: [
+      { to: '/admin/invoices', label: 'Invoices', roles: ['admin', 'front'] },
+      { to: '/admin/expenses', label: 'Expenses & Payables', roles: ['admin'] }
+    ] },
   {
     label: 'MARKETING',
     items: [
       { to: '/admin/leads', label: 'Lead CRM', roles: ['admin', 'front'] },
       { to: '/admin/social', label: 'Social Media', roles: ['admin'] },
       { to: '/admin/reviews', label: 'Reviews', roles: ['admin', 'front'] },
-      { to: '/admin/recall', label: 'Recall', roles: ['admin', 'front'] }
+      { to: '/admin/recall', label: 'Recall', roles: ['admin', 'front'] },
+      { to: '/admin/waitlist', label: 'Waitlist', roles: ['admin', 'front'] },
+      { to: '/admin/missed-calls', label: 'Missed-Call Log', roles: ['admin', 'front'] },
+      { to: '/admin/intake', label: 'Intake Forms', roles: ['admin', 'front', 'dentist'] }
     ]
   },
   {
@@ -67,6 +77,7 @@ export default function AdminLayout() {
   const [tenants, setTenants] = useState([]);
   const [dash, setDash] = useState(null);
   const [bellOpen, setBellOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
 
   const isSuper = session?.staff?.role === 'super';
   const role = session?.staff?.role || 'admin';
@@ -131,8 +142,14 @@ export default function AdminLayout() {
     : session?.tenant?.name || 'Dental Clinic';
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col overflow-y-auto border-r bg-card">
+    <div className="flex min-h-dvh">
+      {navOpen && (
+        <button aria-label="Close menu" onClick={() => setNavOpen(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+      )}
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 max-w-[85vw] flex-col overflow-y-auto border-r bg-card transition-transform duration-200 lg:z-40 lg:w-60 lg:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <button onClick={() => setNavOpen(false)} aria-label="Close menu" className="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden">
+          <X className="h-5 w-5" />
+        </button>
         <Link to="/admin" className="flex items-center gap-2 border-b px-5 py-4">
           <span className="rounded-full bg-primary/10 p-2">
             <HeartPulse className="h-5 w-5 text-primary" />
@@ -158,8 +175,9 @@ export default function AdminLayout() {
                     key={item.to}
                     to={item.to}
                     end={item.end}
+                    onClick={() => setNavOpen(false)}
                     className={({ isActive }) =>
-                      'block rounded-md px-3 py-2 text-sm font-medium transition-colors ' +
+                      'flex min-h-[44px] items-center rounded-md px-3 py-2 text-sm font-medium transition-colors ' +
                       (isActive
                         ? 'bg-primary text-primary-foreground'
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground')
@@ -174,9 +192,14 @@ export default function AdminLayout() {
         </nav>
       </aside>
 
-      <div className="ml-60 flex min-h-screen flex-1 flex-col bg-muted/30">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-card px-6">
-          <p className="text-sm font-medium text-muted-foreground">{activeTenant}</p>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col bg-muted/30 lg:ml-60">
+        <header className="safe-top sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-2 border-b bg-card px-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1">
+            <button onClick={() => setNavOpen(true)} aria-label="Open menu" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden">
+              <Menu className="h-5 w-5" />
+            </button>
+            <p className="truncate text-sm font-medium text-muted-foreground">{activeTenant}</p>
+          </div>
           <div className="flex items-center gap-4">
             {isSuper && (
               <div className="flex items-center gap-2 rounded-md border bg-muted/50 px-2 py-1.5 text-sm">
@@ -199,7 +222,7 @@ export default function AdminLayout() {
               <button
                 onClick={() => setBellOpen((o) => !o)}
                 title="Notifications"
-                className="relative rounded-md border p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <Bell className="h-4 w-4" />
                 {notes.length > 0 && (
@@ -241,14 +264,14 @@ export default function AdminLayout() {
               <button
                 onClick={logout}
                 title="Sign out"
-                className="ml-2 rounded-md border p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="ml-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
           </div>
         </header>
-        <main className="flex-1 p-6">
+        <main className="safe-bottom min-w-0 flex-1 p-3 sm:p-6">
           <Outlet />
         </main>
       </div>

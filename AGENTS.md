@@ -25,7 +25,7 @@ Read this first if you are an AI agent (or human) picking up this project. It co
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS, recharts, qrcode, react-router (HashRouter) |
 | Backend | Express, JSON-file DB (`server/data/`), seeded from `server/seed.js` |
-| Demo mode | `client/src/lib/api-demo.js` — in-browser API shim mirroring `server/api.js`; data seeded from `client/src/lib/demoData.json`, persisted in localStorage key `dentos-demo-db-v3`; the staff session lives in `dentos-session-v1` |
+| Demo mode | `client/src/lib/api-demo.js` — in-browser API shim mirroring `server/api.js`; data seeded from `client/src/lib/demoData.json`, persisted in localStorage key `dentos-demo-db-v9`; the staff session lives in `dentos-session-v1` |
 
 Two build modes:
 - **Server mode:** `npm run build` + `npm start` → real Express API on :4000, site on :3000. Use for Render/Railway.
@@ -49,7 +49,7 @@ npm run build:demo    # static demo build → dist/
 | Role | Credential |
 |---|---|
 | Patient portal | Phone `9876500111` (Arjun Kapoor), `9876500222` (Sneha Iyer) … `9876500999`; Kavya Menon: `9876501010`; Rohit Verma: `9811002233` |
-| Admin staff | Email/password at `/#/admin-login` — e.g. `agency@dentos.app`/`agency123` (super), `admin@smilecraft.com`/`admin123`, `front@smilecraft.com`/`front123`, `dr.rao@smilecraft.com`/`dentist123`, `admin@citydent.com`/`admin123`, `admin@whitefield.com`/`admin123`. Full list on the login page. |
+| Admin staff | One-click demo accounts at `/#/admin-login` (demo only — passwords intentionally not printed in docs; see `DEMO_LOGINS` in `AdminLogin.jsx`). Before real use, rotate every password via `node scripts/set-admin-password.js`. Demo staff emails: `agency@dentos.app` (super), `admin@smilecraft.com`, `front@smilecraft.com`, `dr.rao@smilecraft.com`, `admin@citydent.com`, `admin@whitefield.com`. |
 
 ## Project status (as of 4 Sep 2026 — keep `docs/PHASES.md` as the source of truth)
 

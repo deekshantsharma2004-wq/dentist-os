@@ -15,6 +15,7 @@ import {
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
+import AllergyBanner from '../../components/AllergyBanner.jsx';
 
 export default function Patients() {
   const [patients, setPatients] = useState([]);
@@ -32,7 +33,9 @@ export default function Patients() {
     age: '',
     gender: 'Male',
     status: 'Active',
-    notes: ''
+    notes: '',
+    allergies: '',
+    medicalHistory: ''
   });
 
   const fetchPatients = async () => {
@@ -59,7 +62,9 @@ export default function Patients() {
       age: '',
       gender: 'Male',
       status: 'Active',
-      notes: ''
+      notes: '',
+      allergies: '',
+      medicalHistory: ''
     });
     setModalOpen(true);
   };
@@ -73,7 +78,9 @@ export default function Patients() {
       age: patient.age ?? '',
       gender: patient.gender || 'Male',
       status: patient.status || 'Active',
-      notes: patient.notes || ''
+      notes: patient.notes || '',
+      allergies: patient.allergies || '',
+      medicalHistory: patient.medicalHistory || ''
     });
     setModalOpen(true);
   };
@@ -88,7 +95,9 @@ export default function Patients() {
         age: form.age ? Number(form.age) : null,
         gender: form.gender,
         status: form.status,
-        notes: form.notes
+        notes: form.notes,
+        allergies: form.allergies,
+        medicalHistory: form.medicalHistory
       };
 
       if (editingPatient) {
@@ -201,7 +210,7 @@ export default function Patients() {
                       <div className="flex items-center gap-3">
                         <Avatar name={p.name} />
                         <div>
-                          <div className="font-semibold text-foreground">{p.name}</div>
+                          <div className="font-semibold text-foreground">{p.name}{p.allergies && <Badge variant="destructive" className="ml-2">Allergy</Badge>}</div>
                           {p.email && <div className="text-xs text-muted-foreground">{p.email}</div>}
                         </div>
                       </div>
@@ -316,6 +325,15 @@ export default function Patients() {
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
             </Select>
+          </div>
+          <AllergyBanner patient={{ allergies: form.allergies, medicalHistory: form.medicalHistory }} />
+          <div>
+            <label className="block text-sm font-medium mb-1">Allergies (e.g. Penicillin, Latex)</label>
+            <Input value={form.allergies} onChange={(e) => setForm({ ...form, allergies: e.target.value })} placeholder="Leave blank if none known" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Medical History (e.g. Diabetes, BP, blood thinners)</label>
+            <Input value={form.medicalHistory} onChange={(e) => setForm({ ...form, medicalHistory: e.target.value })} placeholder="Leave blank if none known" />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1">Medical Notes</label>

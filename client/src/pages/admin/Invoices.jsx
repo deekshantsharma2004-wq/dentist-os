@@ -13,7 +13,7 @@ import {
   statusVariant
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
-import { Plus, Trash2, Wallet, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, Wallet, AlertTriangle, Link2, CalendarClock } from 'lucide-react';
 
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
@@ -28,6 +28,11 @@ export default function Invoices() {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayISO());
   const [status, setStatus] = useState('Pending');
+  const [paymentPlan, setPaymentPlan] = useState('Full');
+  const [emiMonths, setEmiMonths] = useState(3);
+  const [linkMsg, setLinkMsg] = useState('');
+  const [linkErr, setLinkErr] = useState('');
+  const [scheduleFor, setScheduleFor] = useState(null);
 
   const fetchData = async () => {
     try {
@@ -59,6 +64,8 @@ export default function Invoices() {
     setAmount('');
     setDate(todayISO());
     setStatus('Pending');
+    setPaymentPlan('Full');
+    setEmiMonths(3);
     setModalOpen(true);
   };
 
@@ -80,7 +87,9 @@ export default function Invoices() {
         items,
         amount: Number(amount) || 0,
         date,
-        status
+        status,
+        paymentPlan,
+        ...(paymentPlan === 'EMI' ? { emiMonths: Number(emiMonths) } : {})
       });
       setModalOpen(false);
       fetchData();
@@ -95,6 +104,17 @@ export default function Invoices() {
       fetchData();
     } catch (err) {
       console.error('Failed to mark invoice as paid:', err);
+    }
+  };
+
+  const handlePaymentLink = async (inv) => {
+    setLinkMsg(''); setLinkErr('');
+    try {
+      const res = await api.post(`/invoices/${inv.id}/payment-link`, {});
+      setLinkMsg(`Payment link ready for ${inv.number || inv.id}: ${res.paymentLink.shortUrl} — patient ko ye link aap khud bhejenge (WhatsApp/call). Paid tabhi hoga jab Razorpay confirm karega.`);
+      fetchData();
+    } catch (err) {
+      setLinkErr(err.message || 'Payment link nahi ban paya.');
     }
   };
 
@@ -140,6 +160,9 @@ export default function Invoices() {
           </Button>
         }
       />
+
+      {linkMsg && <div className="rounded-lg bg-muted p-3 text-sm break-all">{linkMsg}</div>}
+      {linkErr && <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{linkErr}</div>}
 
       {/* 3 StatCards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -210,12 +233,23 @@ export default function Invoices() {
                     <td className="p-4 font-semibold">{formatINR(inv.amount)}</td>
                     <td className="p-4">
                       <Badge variant={statusVariant(inv.status)}>{inv.status}</Badge>
+                      {inv.paymentPlan === 'EMI' && (
+                        <button type="button" onClick={() => setScheduleFor(inv)} className="mt-1 flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                          <CalendarClock className="h-3 w-3" /> EMI {inv.emiMonths}× — schedule dekhein
+                        </button>
+                      )}
+                      {inv.paidVia && <div className="mt-1 text-xs text-muted-foreground">via {inv.paidVia}</div>}
                     </td>
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         {inv.status !== 'Paid' && (
                           <Button size="sm" onClick={() => handleMarkPaid(inv.id)}>
                             Mark Paid
+                          </Button>
+                        )}
+                        {inv.status !== 'Paid' && (
+                          <Button variant="outline" size="sm" onClick={() => handlePaymentLink(inv)}>
+                            <Link2 className="h-4 w-4" /> Payment Link
                           </Button>
                         )}
                         <Button
@@ -301,7 +335,42 @@ export default function Invoices() {
               <option value="Overdue">Overdue</option>
             </Select>
           </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Payment plan</label>
+            <Select value={paymentPlan} onChange={(e) => setPaymentPlan(e.target.value)}>
+              <option value="Full">Full payment</option>
+              <option value="EMI">EMI / staged (kishton me)</option>
+            </Select>
+          </div>
+
+          {paymentPlan === 'EMI' && (
+            <div>
+              <label className="block text-sm font-medium mb-1">Kitni kishten?</label>
+              <Select value={emiMonths} onChange={(e) => setEmiMonths(e.target.value)}>
+                {[2, 3, 4, 6, 9, 12].map((m) => <option key={m} value={m}>{m} kishten</option>)}
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">Schedule sirf amount ko barabar baantta hai — koi charge system nahi jodta. Terms clinic khud tay karega.</p>
+            </div>
+          )}
         </form>
+      </Modal>
+
+      {/* EMI schedule modal */}
+      <Modal open={!!scheduleFor} onClose={() => setScheduleFor(null)} title={`EMI Schedule — ${scheduleFor ? (scheduleFor.number || scheduleFor.id) : ''}`}
+        footer={<Button variant="outline" onClick={() => setScheduleFor(null)}>Close</Button>}>
+        {scheduleFor && (
+          <div className="space-y-2">
+            {(scheduleFor.emiSchedule || []).map((s) => (
+              <div key={s.n} className="flex items-center justify-between rounded-lg bg-muted p-3 text-sm">
+                <span>Kisht {s.n} · {formatDate(s.dueDate)}</span>
+                <span className="font-semibold">{formatINR(s.amount)}</span>
+                <Badge variant={statusVariant(s.status)}>{s.status}</Badge>
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">Ye sirf plan hai — har kisht ka payment clinic alag se record karega.</p>
+          </div>
+        )}
       </Modal>
     </div>
   );
