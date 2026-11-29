@@ -4,7 +4,9 @@ import { api } from '../../lib/api';
 import { formatDate, formatINR, todayISO, next7Days } from '../../lib/utils';
 import { Button, Card, Avatar, Input, Textarea, Badge } from '../../components/ui';
 import { CheckCircle2, Calendar, Clock, User, UserCheck, Stethoscope, ChevronRight, ChevronLeft } from 'lucide-react';
-import { getServiceIcon } from '../../lib/serviceIcons';
+import { getServicePhoto } from '../../lib/servicePhotos';
+import { usePageMeta } from '../../lib/seo';
+import { SafeImg, asset } from '../../lib/motion';
 
 const BOOKING_CONSENT_VERSION = '2026-09-06';
 
@@ -16,6 +18,7 @@ const STEPS = [
 ];
 
 export default function Book() {
+  usePageMeta({ title: 'Book an Appointment', description: 'Book a dental appointment online at SmileCraft Dental Clinic, Bengaluru — see the price first, pick a free slot, confirm in 3 steps.', path: '#/book' });
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -233,9 +236,20 @@ export default function Book() {
             </div>
           </div>
 
-          <Button size="lg" className="w-full" onClick={handleReset}>
-            Book Another Appointment
-          </Button>
+          <div className="w-full space-y-3">
+            <p className="text-sm font-medium">Save time at the clinic — fill your details before you visit:</p>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button size="lg" className="flex-1" onClick={() => navigate('/intake')}>
+                Fill Intake Form
+              </Button>
+              <Button size="lg" variant="outline" className="flex-1" onClick={() => navigate('/portal')}>
+                Patient Portal
+              </Button>
+            </div>
+            <Button size="lg" variant="ghost" className="w-full" onClick={handleReset}>
+              Book Another Appointment
+            </Button>
+          </div>
         </Card>
       </div>
     );
@@ -306,7 +320,7 @@ export default function Book() {
             <div className="grid gap-4 sm:grid-cols-2">
               {services.map((srv, idx) => {
                 const isSelected = selectedServices.some((x) => x.name === srv.name);
-                const Icon = getServiceIcon(srv.name);
+                const photo = getServicePhoto(srv.name);
                 return (
                   <div
                     key={idx}
@@ -318,24 +332,35 @@ export default function Book() {
                       );
                       setStepError('');
                     }}
-                    className={`cursor-pointer rounded-lg border p-4 transition-all hover:border-primary/50 ${
+                    className={`cursor-pointer overflow-hidden rounded-lg border transition-all hover:border-primary/50 ${
                       isSelected ? 'ring-2 ring-primary border-primary bg-primary/5' : 'bg-card'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-full bg-primary/10 p-2 text-primary shrink-0">
-                        <Icon className="h-4 w-4" />
+                    <div className="relative">
+                      <SafeImg
+                        src={asset(photo.src)}
+                        alt={photo.alt}
+                        className="aspect-[16/9] w-full object-cover"
+                        width="800" height="450"
+                      />
+                      <span className="absolute left-2 top-2 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
+                      {isSelected && (
+                        <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-bold text-base leading-snug">{srv.name}</h3>
+                        <span className="font-semibold text-sm text-primary shrink-0">{formatINR(srv.price)}</span>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <h3 className="font-bold text-base">{srv.name}</h3>
-                          <span className="flex items-center gap-1.5 font-semibold text-sm text-primary shrink-0">
-                            {isSelected && <CheckCircle2 className="h-4 w-4" />}
-                            {formatINR(srv.price)}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{srv.desc}</p>
-                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{srv.desc}</p>
+                      {srv.duration && (
+                        <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                          <Clock className="h-3 w-3 text-primary" /> {srv.duration}
+                        </p>
+                      )}
                     </div>
                   </div>
                 );

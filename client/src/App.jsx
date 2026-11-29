@@ -45,6 +45,7 @@ import LabTracker from './pages/admin/LabTracker.jsx';
 import Prescriptions from './pages/admin/Prescriptions.jsx';
 import ClinicalNotes from './pages/admin/ClinicalNotes.jsx';
 import Consents from './pages/admin/Consents.jsx';
+import Audit from './pages/admin/Audit.jsx';
 
 // Reset scroll to top on every route change (HashRouter keeps scroll position otherwise)
 function ScrollToTop() {
@@ -85,6 +86,7 @@ export default function App() {
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
         <Route index element={<Dashboard />} />
+        <Route path="audit" element={<Audit />} />
         <Route path="patients" element={<Patients />} />
         <Route path="appointments" element={<Appointments />} />
         <Route path="treatment-plans" element={<TreatmentPlans />} />

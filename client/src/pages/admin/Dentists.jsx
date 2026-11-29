@@ -26,7 +26,8 @@ export default function Dentists() {
     specialty: '',
     days: '',
     bio: '',
-    rating: 5
+    rating: 5,
+    image: ''
   });
 
   const fetchDentists = async () => {
@@ -51,7 +52,8 @@ export default function Dentists() {
       specialty: '',
       days: 'Mon - Fri, 9:00 AM - 5:00 PM',
       bio: '',
-      rating: 5
+      rating: 5,
+      image: ''
     });
     setModalOpen(true);
   };
@@ -63,7 +65,8 @@ export default function Dentists() {
       specialty: dentist.specialty || '',
       days: dentist.days || '',
       bio: dentist.bio || '',
-      rating: dentist.rating ?? 5
+      rating: dentist.rating ?? 5,
+      image: dentist.image || ''
     });
     setModalOpen(true);
   };
@@ -76,7 +79,8 @@ export default function Dentists() {
         specialty: form.specialty,
         days: form.days,
         bio: form.bio,
-        rating: Number(form.rating || 5)
+        rating: Number(form.rating || 5),
+        image: form.image ? String(form.image).slice(0, 500) : null
       };
 
       if (editingDentist) {
@@ -249,6 +253,15 @@ export default function Dentists() {
                 onChange={(r) => setForm({ ...form, rating: r })}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Photo URL (optional)</label>
+            <Input
+              value={form.image}
+              onChange={(e) => setForm({ ...form, image: e.target.value })}
+              placeholder="https://… or assets/demo/… — blank uses a demo stock photo"
+            />
           </div>
 
           <div>

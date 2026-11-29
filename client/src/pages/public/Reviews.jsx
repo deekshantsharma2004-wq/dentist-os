@@ -2,10 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/utils';
 import { Button, Card, Avatar, StarRating, Modal, Input, Textarea } from '../../components/ui';
+import { usePageMeta } from '../../lib/seo';
 
 export default function Reviews() {
+  usePageMeta({ title: 'Patient Reviews', description: 'Patient reviews for SmileCraft Dental Clinic, Bengaluru — published after moderation. Demo data shown.', path: '#/reviews' });
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showTestimonials, setShowTestimonials] = useState(true);
   const [openModal, setOpenModal] = useState(false);
 
   const [form, setForm] = useState({ name: '', phone: '', rating: 5, text: '' });
@@ -25,6 +28,10 @@ export default function Reviews() {
 
   useEffect(() => {
     loadReviews();
+    // Owner can hide reviews in Admin → Website Mgr
+    api.get('/settings')
+      .then((data) => { if (data && data.showTestimonials === false) setShowTestimonials(false); })
+      .catch(() => {});
   }, []);
 
   const publishedReviews = reviews.filter((r) => r.status === 'published');
@@ -82,6 +89,12 @@ export default function Reviews() {
         <Button onClick={() => setOpenModal(true)}>Leave a Review</Button>
       </div>
 
+      {!showTestimonials && (
+        <div className="text-center py-10 text-sm text-muted-foreground">
+          Reviews are not displayed right now. You can still leave your review — the clinic reads every one.
+        </div>
+      )}
+
       {/* SUCCESS BANNER FOR SUBMITTED REVIEWS */}
       {successMsg && (
         <div className="bg-emerald-50 text-emerald-800 border border-emerald-200 p-4 rounded-lg flex items-center justify-between">
@@ -96,6 +109,7 @@ export default function Reviews() {
       )}
 
       {/* Header Card with Stats */}
+      {showTestimonials && (
       <Card className="p-6">
         <div className="grid gap-6 md:grid-cols-2 items-center">
           <div className="flex flex-col items-center justify-center text-center p-4 border-b md:border-b-0 md:border-r border-border/60">
@@ -122,8 +136,10 @@ export default function Reviews() {
           </div>
         </div>
       </Card>
+      )}
 
       {/* Reviews List */}
+      {showTestimonials && (
       <div className="space-y-4">
         {loading ? (
           <div className="text-center py-12 text-sm text-muted-foreground">Loading reviews...</div>
@@ -151,6 +167,7 @@ export default function Reviews() {
           </div>
         )}
       </div>
+      )}
 
       {/* Modal to leave a review */}
       <Modal

@@ -3,6 +3,7 @@ import { api } from '../../lib/api';
 import { Card, Avatar, Badge, StarRating } from '../../components/ui';
 import { Reveal, SafeImg, asset } from '../../lib/motion';
 import { Calendar } from 'lucide-react';
+import { usePageMeta } from '../../lib/seo';
 
 /* Demo stock portraits (Pexels, free licence) — NOT photos of the named dentists.
    A real clinic replaces these with its own team photos. Labelled DEMO on every card. */
@@ -15,17 +16,40 @@ const DEMO_PORTRAITS = [
 ];
 
 export default function Team() {
+  usePageMeta({ title: 'Meet the Dentists', description: 'Meet the dental team at SmileCraft Dental Clinic, Bengaluru — specialists for braces, implants, root canals and family dentistry.', path: '#/team' });
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showTeam, setShowTeam] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
-    api.get('/dentists')
-      .then((data) => { if (isMounted && Array.isArray(data)) setDentists(data); })
-      .catch(() => {})
-      .finally(() => { if (isMounted) setLoading(false); });
+    Promise.all([
+      api.get('/dentists').catch(() => []),
+      api.get('/settings').catch(() => null)
+    ]).then(([data, settingsData]) => {
+      if (!isMounted) return;
+      if (Array.isArray(data)) setDentists(data);
+      // Owner can hide the team section in Admin → Website Mgr
+      if (settingsData && settingsData.showTeam === false) setShowTeam(false);
+    }).finally(() => { if (isMounted) setLoading(false); });
     return () => { isMounted = false; };
   }, []);
+
+  // Owner-set photo (Admin → Dentists) wins; else demo stock portrait.
+  const dentistPhoto = (dentist, idx) => {
+    if (dentist?.image) {
+      return {
+        src: /^https?:\/\//i.test(dentist.image) ? dentist.image : asset(dentist.image),
+        alt: `${dentist.name} at our clinic`,
+        demo: false
+      };
+    }
+    return {
+      src: asset(DEMO_PORTRAITS[idx % DEMO_PORTRAITS.length]),
+      alt: `Dental professional at work (demo stock photo, not a photo of ${dentist.name})`,
+      demo: true
+    };
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 space-y-8">
@@ -39,19 +63,25 @@ export default function Team() {
 
       {loading ? (
         <div className="text-center py-12 text-sm text-muted-foreground">Loading dentists...</div>
+      ) : !showTeam ? (
+        <div className="text-center py-12 text-sm text-muted-foreground">
+          Our team page is being updated. Please call the clinic to know which dentist is available.
+        </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {dentists.map((dentist, idx) => (
+          {dentists.map((dentist, idx) => {
+            const photo = dentistPhoto(dentist, idx);
+            return (
             <Reveal key={dentist.id} delay={idx * 70}>
               <Card className="hover-lift overflow-hidden flex h-full flex-col">
                 <div className="img-zoom relative">
                   <SafeImg
-                    src={asset(DEMO_PORTRAITS[idx % DEMO_PORTRAITS.length])}
-                    alt={`Dental professional at work (demo stock photo, not a photo of ${dentist.name})`}
+                    src={photo.src}
+                    alt={photo.alt}
                     className="aspect-[4/3] w-full object-cover object-top"
                     width="1200" height="900"
                   />
-                  <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo</span>
+                  {photo.demo && <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo</span>}
                 </div>
                 <div className="p-6 flex flex-col space-y-3 text-center items-center">
                   <Avatar name={dentist.name} className="h-12 w-12 text-base -mt-12 ring-4 ring-card relative" />
@@ -71,7 +101,8 @@ export default function Team() {
                 </div>
               </Card>
             </Reveal>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

@@ -142,6 +142,180 @@ function tenantSettings(t) {
   return (tn && tn.settings) ? tn.settings : db.settings;
 }
 
+// ---- Clinic timings → booking slots (admin-controllable, 2026-11-29) ----
+// settings.timings drives the slot engine on BOTH server and demo (keep in sync
+// with client/src/lib/api-demo.js). Defaults reproduce the original fixed list:
+// 09:00–18:00, 45-min slots, lunch 13:00–14:00, closed Sundays.
+const DEFAULT_TIMINGS = {
+  openTime: '09:00', closeTime: '18:00', slotMinutes: 45,
+  lunchStart: '13:00', lunchEnd: '14:00', closedWeekdays: [0] // 0 = Sunday
+};
+const SLOT_MINUTE_CHOICES = [15, 20, 30, 45, 60];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function normalizeTimings(settings) {
+  const t = (settings && settings.timings) || {};
+  const pick = (v, d) => (typeof v === 'string' && TIME_RE.test(v) ? v : d);
+  return {
+    openTime: pick(t.openTime, DEFAULT_TIMINGS.openTime),
+    closeTime: pick(t.closeTime, DEFAULT_TIMINGS.closeTime),
+    slotMinutes: SLOT_MINUTE_CHOICES.includes(Number(t.slotMinutes)) ? Number(t.slotMinutes) : DEFAULT_TIMINGS.slotMinutes,
+    lunchStart: pick(t.lunchStart, DEFAULT_TIMINGS.lunchStart),
+    lunchEnd: pick(t.lunchEnd, DEFAULT_TIMINGS.lunchEnd),
+    closedWeekdays: Array.isArray(t.closedWeekdays)
+      ? [...new Set(t.closedWeekdays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+      : [...DEFAULT_TIMINGS.closedWeekdays]
+  };
+}
+
+function generateSlots(settings, dateISO) {
+  const t = normalizeTimings(settings);
+  const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+  const toStr = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+  if (dateISO) {
+    const wd = new Date(dateISO + 'T00:00:00Z').getUTCDay();
+    if (t.closedWeekdays.includes(wd)) return [];
+  }
+  const open = toMin(t.openTime), close = toMin(t.closeTime);
+  const ls = toMin(t.lunchStart), le = toMin(t.lunchEnd), step = t.slotMinutes;
+  const out = [];
+  if (ls > open && le > ls && le < close) {
+    for (let s = open; s + step <= ls; s += step) out.push(toStr(s)); // morning: whole slot before lunch
+    for (let s = le; s < close; s += step) out.push(toStr(s));        // afternoon: starts before close
+  } else {
+    for (let s = open; s < close; s += step) out.push(toStr(s));      // no valid lunch window → single session
+  }
+  return out;
+}
+
+function isClinicClosedOn(settings, dateISO) {
+  const t = normalizeTimings(settings);
+  return t.closedWeekdays.includes(new Date(dateISO + 'T00:00:00Z').getUTCDay());
+}
+
+// Offers/announcement text must never carry discount-inducement or guarantee
+// language (NDC/DCI rules — same spirit as the bot banned-word filter).
+const OFFER_BANNED_RE = /(discount|coupon|%\s*off|guarantee|painless|100%)/i;
+
+function validateSettingsPatch(patch) {
+  if (patch.timings !== undefined) {
+    const t = patch.timings || {};
+    for (const k of ['openTime', 'closeTime', 'lunchStart', 'lunchEnd']) {
+      if (t[k] !== undefined && !(typeof t[k] === 'string' && TIME_RE.test(t[k]))) {
+        return { error: `Timings: ${k} must be HH:MM (24-hour).` };
+      }
+    }
+    if (t.slotMinutes !== undefined && !SLOT_MINUTE_CHOICES.includes(Number(t.slotMinutes))) {
+      return { error: 'Timings: slot length must be 15, 20, 30, 45 or 60 minutes.' };
+    }
+    const norm = normalizeTimings({ timings: t });
+    const toMin = (s) => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    if (toMin(norm.openTime) >= toMin(norm.closeTime)) return { error: 'Timings: opening time must be before closing time.' };
+    if (toMin(norm.lunchStart) >= toMin(norm.lunchEnd)) return { error: 'Timings: lunch start must be before lunch end.' };
+    if (norm.closedWeekdays.length >= 7) return { error: 'Timings: the clinic cannot be closed on all 7 days.' };
+    patch.timings = norm;
+  }
+  if (patch.faqs !== undefined) {
+    if (!Array.isArray(patch.faqs) || patch.faqs.length > 12) return { error: 'FAQs: send a list of up to 12 questions.' };
+    patch.faqs = patch.faqs
+      .map((f) => ({ q: String(f?.q || '').slice(0, 200).trim(), a: String(f?.a || '').slice(0, 1000).trim() }))
+      .filter((f) => f.q && f.a);
+  }
+  if (patch.offersText !== undefined) {
+    const txt = String(patch.offersText || '').slice(0, 300).trim();
+    if (txt && OFFER_BANNED_RE.test(txt)) {
+      return { error: 'Announcement text cannot contain discount, coupon, % off, guarantee, painless or 100% claims (advertising rules).' };
+    }
+    patch.offersText = txt;
+  }
+  if (patch.services !== undefined) {
+    if (!Array.isArray(patch.services)) return { error: 'Services must be a list.' };
+    patch.services = patch.services.slice(0, 40).map((s) => ({
+      name: String(s?.name || '').slice(0, 120).trim(),
+      price: Math.max(0, Number(s?.price) || 0),
+      desc: String(s?.desc || '').slice(0, 500),
+      ...(s?.photo ? { photo: String(s.photo).slice(0, 500) } : {}),
+      ...(s?.duration ? { duration: String(s.duration).slice(0, 60) } : {})
+    })).filter((s) => s.name);
+  }
+  return {};
+}
+
+// ---- Clinic audit / analyze numbers (real records only — no invented figures) ----
+function getAudit(t) {
+  const S = (arr) => sc(arr, t);
+  const today = istToday();
+  const month = today.slice(0, 7);
+  const prev = lastMonths(2)[0].key; // lastMonths(2) = [prevMonth, thisMonth]
+  const inMonth = (d, m) => String(d || '').startsWith(m);
+  const statusOf = (a) => String(a.status || '').toLowerCase();
+
+  const appts = S(db.appointments);
+  const thisMonthAppts = appts.filter((a) => inMonth(a.date, month));
+  const byStatus = {};
+  thisMonthAppts.forEach((a) => { const k = a.status || 'Unknown'; byStatus[k] = (byStatus[k] || 0) + 1; });
+  const noShows = thisMonthAppts.filter((a) => ['no-show', 'no show'].includes(statusOf(a))).length;
+  const finished = thisMonthAppts.filter((a) => ['completed', 'no-show', 'no show', 'cancelled'].includes(statusOf(a))).length;
+
+  const pendingInv = S(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'pending');
+  const paidThisMonth = S(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'paid' && inMonth(i.date, month));
+  const paidPrevMonth = S(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'paid' && inMonth(i.date, prev));
+
+  const recalls = S(db.recall || []);
+  const recallDueNow = recalls.filter((r) => String(r.status || '').toLowerCase() === 'due' && String(r.dueDate || '') <= today);
+  const in7 = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); })();
+  const recallNext7 = recalls.filter((r) => String(r.status || '').toLowerCase() === 'due' && String(r.dueDate || '') > today && String(r.dueDate || '') <= in7);
+
+  const leads = S(db.leads);
+  const leadsByStatus = {};
+  leads.forEach((l) => { const k = l.status || 'Unknown'; leadsByStatus[k] = (leadsByStatus[k] || 0) + 1; });
+  const leadsBySource = {};
+  leads.forEach((l) => { const k = l.source || 'unknown'; leadsBySource[k] = (leadsBySource[k] || 0) + 1; });
+
+  const procCount = {};
+  thisMonthAppts.filter((a) => !INACTIVE_APPT.has(statusOf(a))).forEach((a) => {
+    const k = String(a.procedure || 'checkup').trim() || 'checkup';
+    procCount[k] = (procCount[k] || 0) + 1;
+  });
+  const topServices = Object.entries(procCount).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 5);
+
+  return {
+    generatedAt: today,
+    month,
+    bookings: {
+      thisMonth: thisMonthAppts.length,
+      prevMonth: appts.filter((a) => inMonth(a.date, prev)).length,
+      byStatus,
+      upcoming: appts.filter((a) => String(a.date || '') >= today && !INACTIVE_APPT.has(statusOf(a))).length
+    },
+    noShow: {
+      count: noShows,
+      finishedThisMonth: finished,
+      ratePct: finished ? Math.round((noShows / finished) * 100) : 0
+    },
+    invoices: {
+      pendingCount: pendingInv.length,
+      pendingAmount: pendingInv.reduce((s, i) => s + (i.amount || 0), 0),
+      collectedThisMonth: paidThisMonth.reduce((s, i) => s + (i.amount || 0), 0),
+      collectedPrevMonth: paidPrevMonth.reduce((s, i) => s + (i.amount || 0), 0)
+    },
+    recall: { dueNow: recallDueNow.length, dueNext7Days: recallNext7.length, totalOpen: recalls.filter((r) => String(r.status || '').toLowerCase() === 'due').length },
+    leads: {
+      total: leads.length,
+      converted: leads.filter((l) => l.status === 'Converted').length,
+      conversionPct: leads.length ? Math.round((leads.filter((l) => l.status === 'Converted').length / leads.length) * 100) : 0,
+      byStatus: leadsByStatus,
+      bySource: leadsBySource
+    },
+    topServices,
+    patients: { total: S(db.patients).length, active: S(db.patients).filter((p) => p.status === 'Active').length },
+    reviews: {
+      published: S(db.reviews).filter((r) => r.status === 'published').length,
+      pending: S(db.reviews).filter((r) => r.status === 'pending').length
+    }
+  };
+}
+
 function stripSecrets(u) {
   const { password, ...rest } = u;
   return rest;
@@ -1257,6 +1431,8 @@ router.put('/settings', (req, res) => {
     if (legal.error) return res.status(400).json({ error: legal.error });
     patch.legalProfile = legal.value;
   }
+  const patchCheck = validateSettingsPatch(patch);
+  if (patchCheck.error) return res.status(400).json({ error: patchCheck.error });
   if (String(t) === '1') {
     db.settings = { ...db.settings, ...patch };
   } else {
@@ -1351,6 +1527,13 @@ router.get('/dashboard', (req, res) => {
   });
 });
 
+// ---- Clinic audit / analyze (owner numbers from real records) ----
+router.get('/audit', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  res.json(getAudit(tid(req)));
+});
+
 // ---- Tooth chart ----
 function isValidTooth(n) {
   // FDI numbering: permanent quadrants 1-4, deciduous 5-8, tooth 1-8 per quadrant.
@@ -1390,7 +1573,7 @@ router.get('/slots', (req, res) => {
       && !INACTIVE_APPT.has(String(a.status || '').toLowerCase())
       && (!dentistId || String(a.dentistId) === String(dentistId) || a.dentistId == null))
     .map((a) => a.time);
-  res.json(BOOKING_SLOTS.map((t) => ({ time: t, available: !booked.includes(t) })));
+  res.json(generateSlots(tenantSettings(PUBLIC_TENANT), date).map((t) => ({ time: t, available: !booked.includes(t) })));
 });
 
 router.post('/bookings', (req, res) => {
@@ -1406,7 +1589,8 @@ router.post('/bookings', (req, res) => {
   }
   if (!isIsoDate(date)) return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD.' });
   if (date < istToday()) return res.status(400).json({ error: 'Please pick today or a future date.' });
-  if (!BOOKING_SLOTS.includes(time)) return res.status(400).json({ error: 'Invalid time slot.' });
+  if (isClinicClosedOn(tenantSettings(PUBLIC_TENANT), date)) return res.status(400).json({ error: 'The clinic is closed on that day. Please pick another date.' });
+  if (!generateSlots(tenantSettings(PUBLIC_TENANT), date).includes(time)) return res.status(400).json({ error: 'Invalid time slot.' });
   const normalizedPhone = normalizePhone(phone);
   if (!normalizedPhone) return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
   let dentist = null;

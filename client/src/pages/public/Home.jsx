@@ -4,7 +4,8 @@ import { api } from '../../lib/api';
 import { formatINR } from '../../lib/utils';
 import { Button, Card, Avatar, StarRating } from '../../components/ui';
 import { Reveal, CountUp, SafeImg, asset } from '../../lib/motion';
-import { getServiceIcon } from '../../lib/serviceIcons';
+import { getServicePhoto } from '../../lib/servicePhotos';
+import { usePageMeta } from '../../lib/seo';
 import { Smile, ShieldCheck, Sparkles, Calendar, ArrowRight, HeartPulse, Stethoscope, ClipboardCheck, MessageCircle, ChevronDown, Clock, IndianRupee } from 'lucide-react';
 
 const DEMO_PHOTOS = {
@@ -17,15 +18,17 @@ const DEMO_PHOTOS = {
   sitting: 'assets/demo/dentist-sitting.jpg'
 };
 
+// Answer-first format (AEO): first sentence = direct answer, then detail.
 const FAQS = [
-  { q: 'How do I book an appointment?', a: 'Tap Book Now, choose a treatment, pick a dentist and a time slot, and confirm. You will see the price before you confirm — no surprises later.' },
-  { q: 'Will I know the cost before treatment starts?', a: 'Yes. Every service lists its price upfront, and your treatment plan shows the full estimate before any work begins. You approve it first.' },
-  { q: 'What are the clinic hours?', a: 'Monday to Saturday, 09:00 – 18:00. Slots are shown live on the booking page, so you only see times that are actually free.' },
-  { q: 'How do reminders work?', a: 'After booking, the clinic sends your confirmation and a reminder before your visit. In this demo, messages are simulated — a real clinic connects its own WhatsApp number.' },
-  { q: 'Is this a real clinic website?', a: 'This is a demo clinic (SmileCraft, sample data) built to show how the system works. Photos are licensed stock photos marked DEMO — a real clinic replaces them with its own.' }
+  { q: 'How do I book an appointment?', a: 'Book online in 3 steps: tap Book Now, choose a treatment, pick a free time slot, and confirm. You see the price before you confirm — no surprises later.' },
+  { q: 'Will I know the cost before treatment starts?', a: 'Yes — every service lists its price upfront, and your treatment plan shows the full estimate before any work begins. You approve it first.' },
+  { q: 'What are the clinic hours?', a: 'Monday to Saturday, 09:00 – 18:00. The booking page only shows time slots that are actually free.' },
+  { q: 'How do reminders work?', a: 'You get a confirmation after booking and a reminder before your visit. In this demo, messages are simulated — a real clinic connects its own WhatsApp number.' },
+  { q: 'Is this a real clinic website?', a: 'No — this is a demo clinic (SmileCraft, sample data) built to show how the system works. Photos are licensed stock photos marked DEMO — a real clinic replaces them with its own.' }
 ];
 
 export default function Home() {
+  usePageMeta({ title: 'Dental Care in Bengaluru', description: 'SmileCraft Dental Clinic, Bengaluru — dental treatments with upfront pricing and easy online booking. Demo clinic website powered by Dentist OS.', path: '' });
   const navigate = useNavigate();
   const [settings, setSettings] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -56,6 +59,28 @@ export default function Home() {
   const publishedReviews = reviews.filter((r) => r.status === 'published');
   const topReviews = publishedReviews.slice(0, 3);
 
+  // Section visibility — controlled by the clinic owner in Admin → Website Mgr.
+  // Default is visible; a section hides only when the owner switched it off.
+  const showStats = settings?.showStats !== false;
+  const showServices = settings?.showServices !== false;
+  const showGallery = settings?.showGallery !== false;
+  const showWhyChoose = settings?.showWhyChoose !== false;
+  const showTestimonials = settings?.showTestimonials !== false;
+  const showFaq = settings?.showFaq !== false;
+
+  // FAQs come from Admin → Website Mgr; built-in list is only the fallback.
+  const faqs = Array.isArray(settings?.faqs) && settings.faqs.length ? settings.faqs : FAQS;
+
+  // Service photo: owner-set photo (Admin → Settings) wins; else name-based demo photo.
+  const servicePhoto = (service) => {
+    if (service?.photo) {
+      const src = /^https?:\/\//i.test(service.photo) ? service.photo : asset(service.photo);
+      return { src, alt: `${service.name} at our clinic` };
+    }
+    const p = getServicePhoto(service.name);
+    return { src: asset(p.src), alt: p.alt };
+  };
+
   const whyChooseUs = [
     { icon: Smile, title: 'Comfort-First Treatments', desc: 'Gentle procedures designed for maximum comfort with modern technique and care.' },
     { icon: ShieldCheck, title: 'Sterilization-First', desc: 'Strict hygiene standards with autoclaved instruments for every patient.' },
@@ -70,11 +95,11 @@ export default function Home() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-4 md:py-10 space-y-8 md:space-y-14">
+    <div className="mx-auto max-w-6xl px-4 py-3 md:py-6 space-y-6 md:space-y-10">
       {/* Hero — real licensed stock photo, clearly a demo clinic */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-6 sm:px-6 md:py-16">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
-          <Reveal className="space-y-6 text-center md:text-left">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-5 sm:px-6 md:py-10">
+        <div className="mx-auto grid max-w-6xl items-center gap-6 md:gap-8 md:grid-cols-2">
+          <Reveal className="space-y-4 text-center md:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
               <HeartPulse className="h-4 w-4" />
               SmileCraft Dental Clinic • Bengaluru
@@ -119,7 +144,8 @@ export default function Home() {
       </section>
 
       {/* Stats — real counts from this clinic's own data, animated. No invented ratings. */}
-      <Reveal as="section" className="border-y border-border/60 py-8 text-center">
+      {showStats && (
+      <Reveal as="section" className="border-y border-border/60 py-5 text-center">
         <p className="mb-4 inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
           Demo clinic — sample data, real counts from the system
         </p>
@@ -138,47 +164,62 @@ export default function Home() {
           </div>
         </div>
       </Reveal>
+      )}
 
-      {/* Services Preview */}
-      <section className="space-y-8">
-        <Reveal className="text-center space-y-2">
+      {/* Services Preview — real photos, no icons/stickers */}
+      {showServices && (
+      <section className="space-y-5">
+        <Reveal className="text-center space-y-1.5">
           <h2 className="text-2xl md:text-3xl font-bold">Our Featured Services</h2>
           <p className="text-sm text-muted-foreground">Comprehensive dental treatments delivered with precision and care.</p>
         </Reveal>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {services.slice(0, 6).map((service, index) => {
-            const Icon = getServiceIcon(service.name);
+            const photo = servicePhoto(service);
             return (
               <Reveal key={index} delay={index * 70}>
-                <Card className="hover-lift p-6 flex h-full flex-col justify-between space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <Icon className="h-5 w-5" />
-                      </span>
-                      <span className="text-sm font-bold text-primary">{formatINR(service.price)}</span>
-                    </div>
-                    <h3 className="font-bold text-lg">{service.name}</h3>
-                    <p className="text-sm text-muted-foreground line-clamp-3">{service.desc}</p>
+                <Card className="hover-lift flex h-full flex-col overflow-hidden">
+                  <div className="img-zoom relative">
+                    <SafeImg
+                      src={photo.src}
+                      alt={photo.alt}
+                      className="aspect-[16/10] w-full object-cover"
+                      width="800" height="500"
+                    />
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
+                    <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">{formatINR(service.price)}</span>
                   </div>
-                  <Button variant="outline" size="sm" className="w-full mt-2" onClick={() => navigate(`/book?service=${encodeURIComponent(service.name)}`)}>
-                    Book now
-                  </Button>
+                  <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+                    <div>
+                      <h3 className="font-bold text-lg leading-snug">{service.name}</h3>
+                      <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{service.desc}</p>
+                      {service.duration && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          <Clock className="h-3.5 w-3.5 text-primary" /> {service.duration}
+                        </p>
+                      )}
+                    </div>
+                    <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(`/book?service=${encodeURIComponent(service.name)}`)}>
+                      Book now
+                    </Button>
+                  </div>
                 </Card>
               </Reveal>
             );
           })}
         </div>
-        <div className="text-center pt-2">
+        <div className="text-center">
           <Button variant="ghost" onClick={() => navigate('/services')}>
             View All Services <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </section>
+      )}
 
       {/* Clinic gallery — licensed stock, labelled demo */}
-      <section className="space-y-8">
-        <Reveal className="text-center space-y-2">
+      {showGallery && (
+      <section className="space-y-5">
+        <Reveal className="text-center space-y-1.5">
           <h2 className="text-2xl md:text-3xl font-bold">Inside the Clinic</h2>
           <p className="text-sm text-muted-foreground">Demo photos — a real clinic replaces these with its own.</p>
         </Reveal>
@@ -195,14 +236,16 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {/* Why Choose Us */}
-      <section className="space-y-8">
-        <Reveal className="text-center space-y-2">
+      {showWhyChoose && (
+      <section className="space-y-5">
+        <Reveal className="text-center space-y-1.5">
           <h2 className="text-2xl md:text-3xl font-bold">Why Choose Us</h2>
           <p className="text-sm text-muted-foreground">We prioritize your health, comfort, and peace of mind.</p>
         </Reveal>
-        <div className="grid items-center gap-8 md:grid-cols-2">
+        <div className="grid items-center gap-5 md:grid-cols-2">
           <Reveal>
             <div className="img-zoom relative rounded-2xl shadow-md ring-1 ring-border/60">
               <SafeImg
@@ -237,12 +280,12 @@ export default function Home() {
             </Button>
           </Reveal>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {whyChooseUs.map((item, idx) => {
             const Icon = item.icon;
             return (
               <Reveal key={idx} delay={idx * 70}>
-                <Card className="hover-lift p-6 text-center space-y-3 h-full">
+                <Card className="hover-lift p-4 text-center space-y-2 h-full">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Icon className="h-6 w-6" />
                   </div>
@@ -254,19 +297,20 @@ export default function Home() {
           })}
         </div>
       </section>
+      )}
 
       {/* Testimonials — from this clinic's own published reviews */}
-      {topReviews.length > 0 && (
-        <section className="space-y-8">
-          <Reveal className="text-center space-y-2">
+      {showTestimonials && topReviews.length > 0 && (
+        <section className="space-y-5">
+          <Reveal className="text-center space-y-1.5">
             <h2 className="text-2xl md:text-3xl font-bold">What Our Patients Say</h2>
             <p className="text-sm text-muted-foreground">Published reviews from this clinic's own records (demo data).</p>
           </Reveal>
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             {topReviews.map((rev, i) => (
               <Reveal key={rev.id} delay={i * 80}>
-                <Card className="hover-lift p-6 flex h-full flex-col justify-between space-y-4">
-                  <div className="space-y-3">
+                <Card className="hover-lift p-4 flex h-full flex-col justify-between space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-center gap-3">
                       <Avatar name={rev.name} />
                       <div>
@@ -288,14 +332,15 @@ export default function Home() {
         </section>
       )}
 
-      {/* FAQ — max 4 shown, all closed by default */}
+      {/* FAQ — owner-edited in Admin → Website Mgr, all closed by default */}
+      {showFaq && faqs.length > 0 && (
       <section className="space-y-4">
-        <Reveal className="text-center space-y-2">
+        <Reveal className="text-center space-y-1.5">
           <h2 className="text-2xl md:text-3xl font-bold">Common Questions</h2>
           <p className="text-sm text-muted-foreground">Everything patients ask us before booking.</p>
         </Reveal>
         <div className="mx-auto max-w-3xl space-y-3">
-          {FAQS.slice(0, 4).map((f, i) => (
+          {faqs.slice(0, 6).map((f, i) => (
             <Reveal key={f.q} delay={i * 50}>
               <div className="rounded-2xl border border-border/60 bg-card">
                 <button
@@ -313,9 +358,10 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {/* Bottom CTA Banner */}
-      <Reveal as="section" className="rounded-3xl bg-primary p-8 md:p-12 text-center text-primary-foreground space-y-4 shadow-lg">
+      <Reveal as="section" className="rounded-3xl bg-primary p-6 md:p-8 text-center text-primary-foreground space-y-3 shadow-lg">
         <h2 className="text-2xl md:text-3xl font-bold">Ready for a healthier smile?</h2>
         <p className="text-primary-foreground/90 max-w-xl mx-auto text-sm md:text-base">
           Book your consultation today with our experienced Bengaluru dentists.

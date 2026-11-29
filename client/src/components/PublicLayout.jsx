@@ -1,22 +1,44 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck } from 'lucide-react';
+import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone } from 'lucide-react';
+import { api } from '../lib/api';
 
+// Patient-facing nav only — conversion first. Staff Login / Patient Portal /
+// Intake Form live in the footer (small links), not in the front nav.
 const nav = [
   { to: '/', label: 'Home' },
   { to: '/services', label: 'Services' },
   { to: '/team', label: 'Our Team' },
   { to: '/reviews', label: 'Reviews' },
-  { to: '/contact', label: 'Contact' },
-  { to: '/intake', label: 'Intake Form' }
+  { to: '/contact', label: 'Contact' }
 ];
 
 export default function PublicLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [siteSettings, setSiteSettings] = useState(null);
   const { pathname } = useLocation();
   const onBookPage = pathname.startsWith('/book');
 
   const closeMenu = () => setMenuOpen(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    api.get('/settings')
+      .then((data) => { if (isMounted && data) setSiteSettings(data); })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
+
+  // Owner-controlled in Admin → Settings / Website Mgr
+  const showBanner = siteSettings?.showOfferBanner === true && String(siteSettings?.offersText || '').trim();
+  const visibleNav = nav.filter((n) => {
+    if (!siteSettings) return true;
+    if (n.to === '/services') return siteSettings.showServices !== false;
+    if (n.to === '/team') return siteSettings.showTeam !== false;
+    if (n.to === '/reviews') return siteSettings.showTestimonials !== false;
+    if (n.to === '/contact') return siteSettings.showContact !== false;
+    return true;
+  });
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -29,7 +51,7 @@ export default function PublicLayout() {
             <span className="text-base font-bold sm:text-lg">SmileCraft Dental Clinic</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-            {nav.map((n) => (
+            {visibleNav.map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
@@ -43,19 +65,6 @@ export default function PublicLayout() {
             ))}
           </nav>
           <div className="flex items-center gap-1 sm:gap-2">
-            <Link
-              to="/admin-login"
-              className="hidden min-h-[44px] items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-primary lg:flex"
-              title="Staff sign in"
-            >
-              Staff Login
-            </Link>
-            <Link
-              to="/portal"
-              className="hidden min-h-[44px] items-center rounded-md border border-input px-4 text-sm font-medium hover:bg-muted sm:flex"
-            >
-              Patient Portal
-            </Link>
             <Link
               to="/book"
               className="flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
@@ -76,7 +85,7 @@ export default function PublicLayout() {
         {menuOpen && (
           <nav className="border-t bg-card px-4 py-2 md:hidden" aria-label="Mobile">
             <ul className="divide-y divide-border/60">
-              {nav.map((n) => (
+              {visibleNav.map((n) => (
                 <li key={n.to}>
                   <NavLink
                     to={n.to}
@@ -90,20 +99,18 @@ export default function PublicLayout() {
                   </NavLink>
                 </li>
               ))}
-              <li>
-                <Link to="/portal" onClick={closeMenu} className="flex min-h-[44px] items-center py-2 text-sm font-medium">
-                  Patient Portal
-                </Link>
-              </li>
-              <li>
-                <Link to="/admin-login" onClick={closeMenu} className="flex min-h-[44px] items-center py-2 text-sm font-medium text-muted-foreground">
-                  Staff Login
-                </Link>
-              </li>
             </ul>
           </nav>
         )}
       </header>
+
+      {showBanner && (
+        <div className="bg-primary text-primary-foreground">
+          <p className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 py-2 text-center text-sm font-medium">
+            <Megaphone className="h-4 w-4 shrink-0" /> {siteSettings.offersText}
+          </p>
+        </div>
+      )}
 
       <main className="flex-1 pb-20 md:pb-0">
         <Outlet />
@@ -172,6 +179,10 @@ export default function PublicLayout() {
               © 2026 SmileCraft Dental Clinic. All rights reserved.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <Link className="hover:text-primary" to="/intake">Intake Form</Link>
+              <Link className="hover:text-primary" to="/admin-login">Staff Login</Link>
+            </p>
           </div>
         </div>
       </footer>

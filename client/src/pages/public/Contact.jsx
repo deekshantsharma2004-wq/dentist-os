@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
 import { Card, Button, Input, Textarea } from '../../components/ui';
+import { usePageMeta } from '../../lib/seo';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
 
 export default function Contact() {
+  usePageMeta({ title: 'Contact & Directions', description: 'Contact SmileCraft Dental Clinic, 12 MG Road, Bengaluru — call +91 98765 43210 (demo) or send a message. Open Monday–Saturday, 09:00–18:00.', path: '#/contact' });
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
@@ -18,6 +20,8 @@ export default function Contact() {
     return () => { isMounted = false; };
   }, []);
 
+  // Owner can hide contact details in Admin → Website Mgr
+  const showContact = settings?.showContact !== false;
   const address = settings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
   const phone = settings?.phone || '+91 98765 43210';
   const email = settings?.email || 'contact@smilecraft.com';
@@ -41,6 +45,11 @@ export default function Contact() {
         </p>
       </div>
 
+      {!showContact ? (
+        <div className="text-center py-12 text-sm text-muted-foreground">
+          Contact details are being updated. Please use Book Now to reach the clinic.
+        </div>
+      ) : (
       <div className="grid gap-6 md:grid-cols-2">
         {/* Left Card: Contact Information */}
         <Card className="p-6 space-y-6">
@@ -145,6 +154,7 @@ export default function Contact() {
           )}
         </Card>
       </div>
+      )}
     </div>
   );
 }

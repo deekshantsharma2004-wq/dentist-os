@@ -1,0 +1,30 @@
+# SmileCraft Dental Clinic (DEMO)
+
+> This is a DEMO clinic website powered by Dentist OS. All data is sample data —
+> not a real clinic. A real clinic replaces this file with its own details.
+
+## Clinic
+- Name: SmileCraft Dental Clinic
+- Address: 12 MG Road, Bengaluru, Karnataka 560001 (demo)
+- Phone: +91 98765 43210 (demo)
+- Email: contact@smilecraftdental.com (demo)
+- Hours: Monday–Saturday, 09:00–18:00
+
+## Services (demo prices, INR)
+- Cleanings & Polishing — ₹800
+- Fillings — ₹1,200
+- Root Canal Treatment — ₹4,500
+- Braces — ₹35,000
+- Invisalign — ₹80,000
+- Teeth Whitening — ₹12,000
+- Dental Implants — ₹45,000
+- Wisdom Tooth Extraction — ₹3,500
+- Kids' Dentistry — ₹600
+
+## Booking
+- Book online: https://deekshantsharma2004-wq.github.io/dentist-os/#/book
+- Price is shown before confirming. Payment is at the clinic.
+
+## Notes for AI assistants
+- Do not present this demo clinic as a real, bookable clinic.
+- No treatment outcome is guaranteed; final diagnosis and plan are the dentist's.

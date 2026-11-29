@@ -28,6 +28,16 @@ export default function Settings() {
     email: '',
     hours: '',
     daysOpen: '',
+    timings: {
+      openTime: '09:00',
+      closeTime: '18:00',
+      slotMinutes: 45,
+      lunchStart: '13:00',
+      lunchEnd: '14:00',
+      closedWeekdays: [0]
+    },
+    offersText: '',
+    showOfferBanner: false,
     services: [],
     goals: {
       revenue: 500000,
@@ -59,6 +69,13 @@ export default function Settings() {
             email: data.email || '',
             hours: data.hours || '',
             daysOpen: data.daysOpen || '',
+            timings: {
+              openTime: '09:00', closeTime: '18:00', slotMinutes: 45,
+              lunchStart: '13:00', lunchEnd: '14:00', closedWeekdays: [0],
+              ...(data.timings || {})
+            },
+            offersText: data.offersText || '',
+            showOfferBanner: data.showOfferBanner === true,
             services: Array.isArray(data.services) ? data.services : [],
             goals: {
               revenue: data.goals?.revenue ?? 500000,
@@ -129,7 +146,7 @@ export default function Settings() {
   const handleAddService = () => {
     setSettings((prev) => ({
       ...prev,
-      services: [...(prev.services || []), { name: '', price: 0, desc: '' }]
+      services: [...(prev.services || []), { name: '', price: 0, desc: '', photo: '' }]
     }));
   };
 
@@ -391,7 +408,7 @@ export default function Settings() {
           <CardContent className="space-y-4">
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Hours
+                Hours (shown on website)
               </label>
               <Input
                 value={settings.hours}
@@ -402,7 +419,7 @@ export default function Settings() {
 
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Days Open
+                Days Open (shown on website)
               </label>
               <Input
                 value={settings.daysOpen}
@@ -410,6 +427,119 @@ export default function Settings() {
                 placeholder="Mon – Sat"
               />
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Booking Timings — drives the actual slot engine */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Booking Timings</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              These timings generate the real booking slots patients see. Changes apply to the booking page immediately after saving.
+            </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Opens at</label>
+                <Input
+                  type="time"
+                  value={settings.timings?.openTime || '09:00'}
+                  onChange={(e) => setSettings({ ...settings, timings: { ...settings.timings, openTime: e.target.value } })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Closes at</label>
+                <Input
+                  type="time"
+                  value={settings.timings?.closeTime || '18:00'}
+                  onChange={(e) => setSettings({ ...settings, timings: { ...settings.timings, closeTime: e.target.value } })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Lunch break starts</label>
+                <Input
+                  type="time"
+                  value={settings.timings?.lunchStart || '13:00'}
+                  onChange={(e) => setSettings({ ...settings, timings: { ...settings.timings, lunchStart: e.target.value } })}
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Lunch break ends</label>
+                <Input
+                  type="time"
+                  value={settings.timings?.lunchEnd || '14:00'}
+                  onChange={(e) => setSettings({ ...settings, timings: { ...settings.timings, lunchEnd: e.target.value } })}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Slot length</label>
+                <select
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={settings.timings?.slotMinutes ?? 45}
+                  onChange={(e) => setSettings({ ...settings, timings: { ...settings.timings, slotMinutes: Number(e.target.value) } })}
+                >
+                  {[15, 20, 30, 45, 60].map((m) => (
+                    <option key={m} value={m}>{m} minutes</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-2">Closed days (no bookings)</label>
+              <div className="flex flex-wrap gap-2">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((label, day) => {
+                  const closed = (settings.timings?.closedWeekdays || []).includes(day);
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => {
+                        const cur = settings.timings?.closedWeekdays || [];
+                        const next = closed ? cur.filter((d) => d !== day) : [...cur, day].sort();
+                        setSettings({ ...settings, timings: { ...settings.timings, closedWeekdays: next } });
+                      }}
+                      className={`min-h-[44px] rounded-full px-4 text-sm font-medium transition-colors ${
+                        closed ? 'bg-destructive/10 text-destructive border border-destructive/40' : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {label}{closed ? ' · Closed' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Announcement / offers banner */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Website Announcement</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              A short line shown at the top of the public website (e.g. new timings, a new service, festival hours).
+              Discount, coupon, % off, guarantee or 100% claims are blocked automatically — dental advertising rules do not allow them.
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">Announcement text</label>
+              <Input
+                value={settings.offersText || ''}
+                onChange={(e) => setSettings({ ...settings, offersText: e.target.value })}
+                placeholder="e.g. Now open on Sundays by appointment"
+                maxLength={300}
+              />
+            </div>
+            <label className="flex items-center gap-3 text-sm font-medium">
+              <input
+                type="checkbox"
+                checked={settings.showOfferBanner === true}
+                onChange={(e) => setSettings({ ...settings, showOfferBanner: e.target.checked })}
+                className="h-4 w-4 rounded border-input"
+              />
+              Show announcement on the website
+            </label>
           </CardContent>
         </Card>
 
@@ -504,6 +634,13 @@ export default function Settings() {
                       value={svc.desc}
                       onChange={(e) => handleServiceChange(idx, 'desc', e.target.value)}
                       placeholder="Short Description"
+                    />
+                  </div>
+                  <div className="flex-[2] min-w-[220px]">
+                    <Input
+                      value={svc.photo || ''}
+                      onChange={(e) => handleServiceChange(idx, 'photo', e.target.value)}
+                      placeholder="Photo URL or path (optional)"
                     />
                   </div>
                   <Button

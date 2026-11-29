@@ -89,3 +89,12 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Online intake form (public /intake + admin list, consent-gated)
 - ✅ Missed-call rescue log (manual entry + callback task; koi telephony nahi)
 - Smoke: dono build PASS, server API 17/17 PASS (temp DB). Deploy nahi hua.
+
+## Admin-control round (29 Nov 2026, research/37)
+- ✅ Settings: services photo field, Booking Timings card (open/close/lunch/slot-length/closed days) — slot engine ab settings.timings se slots generate karta hai (server + demo parity; defaults = purani fixed 11-slot list, closed Sunday)
+- ✅ Announcement banner (offersText + showOfferBanner) public layout me; discount/coupon/%-off/guarantee/painless/100% claims server+demo dono par blocked
+- ✅ Website Mgr: FAQ editor (add/edit/delete/reorder), naye toggles (Gallery, Why Choose Us, FAQ, Stats bar, Announcement) — saare toggles ab public pages par asal me kaam karte hain (pehle dead the)
+- ✅ Dentists: photo URL field; Team page owner photo use karta hai, warna demo stock (DEMO label sirf stock par)
+- ✅ Clinic Audit page (/admin/audit) + GET /audit (server+demo): bookings this/prev month, no-show count+rate, pending invoices, recall due, lead conversion, top treatments — sab real records se, koi invented number nahi
+- ✅ LS key v9→v10 (seed me timings/faqs/offers/service photos jude)
+- Smoke: dono build PASS, server API 31/31 PASS (temp DB; real db.json untouched). Deploy nahi hua.

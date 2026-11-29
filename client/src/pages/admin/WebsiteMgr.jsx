@@ -10,7 +10,7 @@ import {
   Textarea,
   PageHeader
 } from '../../components/ui';
-import { CheckCircle2, Globe, Sparkles } from 'lucide-react';
+import { CheckCircle2, Globe, Sparkles, Plus, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 
 export default function WebsiteMgr() {
   const [loading, setLoading] = useState(true);
@@ -24,7 +24,13 @@ export default function WebsiteMgr() {
     showServices: true,
     showTeam: true,
     showTestimonials: true,
-    showContact: true
+    showContact: true,
+    showGallery: true,
+    showWhyChoose: true,
+    showFaq: true,
+    showStats: true,
+    showOfferBanner: false,
+    faqs: []
   });
 
   useEffect(() => {
@@ -41,6 +47,12 @@ export default function WebsiteMgr() {
             showTeam: data.showTeam ?? true,
             showTestimonials: data.showTestimonials ?? true,
             showContact: data.showContact ?? true,
+            showGallery: data.showGallery ?? true,
+            showWhyChoose: data.showWhyChoose ?? true,
+            showFaq: data.showFaq ?? true,
+            showStats: data.showStats ?? true,
+            showOfferBanner: data.showOfferBanner ?? false,
+            faqs: Array.isArray(data.faqs) ? data.faqs : [],
             ...data
           });
         }
@@ -72,6 +84,32 @@ export default function WebsiteMgr() {
       ...prev,
       [key]: !prev[key]
     }));
+  };
+
+  const handleFaqChange = (index, field, value) => {
+    setSettings((prev) => {
+      const faqs = [...(prev.faqs || [])];
+      faqs[index] = { ...faqs[index], [field]: value };
+      return { ...prev, faqs };
+    });
+  };
+
+  const handleAddFaq = () => {
+    setSettings((prev) => ({ ...prev, faqs: [...(prev.faqs || []), { q: '', a: '' }] }));
+  };
+
+  const handleRemoveFaq = (index) => {
+    setSettings((prev) => ({ ...prev, faqs: (prev.faqs || []).filter((_, i) => i !== index) }));
+  };
+
+  const handleMoveFaq = (index, dir) => {
+    setSettings((prev) => {
+      const faqs = [...(prev.faqs || [])];
+      const j = index + dir;
+      if (j < 0 || j >= faqs.length) return prev;
+      [faqs[index], faqs[j]] = [faqs[j], faqs[index]];
+      return { ...prev, faqs };
+    });
   };
 
   if (loading) {
@@ -175,7 +213,12 @@ export default function WebsiteMgr() {
               { key: 'showServices', label: 'Services & Pricing' },
               { key: 'showTeam', label: 'Our Dental Team' },
               { key: 'showTestimonials', label: 'Patient Testimonials' },
-              { key: 'showContact', label: 'Contact & Location' }
+              { key: 'showContact', label: 'Contact & Location' },
+              { key: 'showGallery', label: 'Clinic Photo Gallery' },
+              { key: 'showWhyChoose', label: 'Why Choose Us' },
+              { key: 'showFaq', label: 'Questions (FAQ)' },
+              { key: 'showStats', label: 'Numbers Bar (counts)' },
+              { key: 'showOfferBanner', label: 'Announcement Banner' }
             ].map(({ key, label }) => {
               const isEnabled = settings[key] !== false;
               return (
@@ -201,6 +244,62 @@ export default function WebsiteMgr() {
               );
             })}
           </div>
+        </CardContent>
+      </Card>
+
+      {/* FAQ Editor Card */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Questions & Answers (FAQ)</CardTitle>
+          <Button type="button" variant="ghost" onClick={handleAddFaq}>
+            <Plus className="h-4 w-4 mr-1.5" />
+            Add Question
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Shown on the homepage "Common Questions" section, in this order. Empty questions are removed on publish.
+          </p>
+          {(settings.faqs || []).length === 0 ? (
+            <p className="text-sm text-muted-foreground py-4 text-center">
+              No questions yet. Click "Add Question" — the website shows its built-in questions until you add your own.
+            </p>
+          ) : (
+            (settings.faqs || []).map((f, idx) => (
+              <div key={idx} className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={f.q}
+                    onChange={(e) => handleFaqChange(idx, 'q', e.target.value)}
+                    placeholder="Question patients ask"
+                    className="flex-1"
+                  />
+                  <Button type="button" variant="ghost" size="sm" onClick={() => handleMoveFaq(idx, -1)} title="Move up">
+                    <ArrowUp className="h-4 w-4" />
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => handleMoveFaq(idx, 1)} title="Move down">
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10"
+                    onClick={() => handleRemoveFaq(idx)}
+                    title="Remove question"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                <Textarea
+                  value={f.a}
+                  onChange={(e) => handleFaqChange(idx, 'a', e.target.value)}
+                  placeholder="Simple, honest answer"
+                  rows={2}
+                />
+              </div>
+            ))
+          )}
         </CardContent>
       </Card>
 

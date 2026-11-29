@@ -8,6 +8,7 @@ import { getSession, clearSession, updateSession, applyTenantTheme, ROLE_LABELS 
 const ALL = ['super', 'admin', 'dentist', 'front'];
 const groups = [
   { label: null, items: [{ to: '/admin', label: 'Dashboard', end: true, roles: ALL }] },
+  { label: null, items: [{ to: '/admin/audit', label: 'Clinic Audit', roles: ['admin', 'super'] }] },
   {
     label: 'CLINICAL',
     items: [
