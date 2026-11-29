@@ -7,7 +7,7 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v11'; // bumped 2026-11-30: blog system seed (3 draft articles) — old browsers re-seed
+const LS_KEY = 'dentos-demo-db-v12'; // bumped 2026-11-30: blocker-fix round (Consultation service seed, honest social statuses) — old browsers re-seed
 const PUBLIC_TENANT = 1; // the clinic that owns the public website
 
 function clone(o) {
@@ -95,6 +95,65 @@ function sanitizeBody(body, opts = {}) {
   PROTECTED_FIELDS.forEach((f) => delete out[f]);
   if (opts.allowTenantId) out.tenantId = (body || {}).tenantId;
   return out;
+}
+
+// ---- Role guards on sensitive status transitions (audit S1/S2, 2026-11-30) ----
+// Mirrors server/api.js: only a dentist approves prescriptions; only a clinic
+// admin (or agency owner) publishes/unpublishes reviews; a recall can never be
+// marked "Sent" by hand.
+function statusGuardError(table, existing, body, role) {
+  const next = body.status !== undefined ? String(body.status) : undefined;
+  const cur = existing ? String(existing.status || '') : '';
+  const changed = next !== undefined && next.toLowerCase() !== cur.toLowerCase();
+  if (table === 'prescriptions') {
+    const wantsApproval = (changed && next.toLowerCase() === 'approved')
+      || (cur.toLowerCase() === 'approved' && changed)
+      || body.approvedBy !== undefined || body.approvedAt !== undefined;
+    if (wantsApproval && role !== 'dentist') {
+      return err(403, 'Only a dentist can approve a prescription or change an approved one.');
+    }
+    if (!existing && next !== undefined && next.toLowerCase() !== 'draft' && role !== 'dentist') {
+      return err(403, 'New prescriptions start as Draft. Only a dentist can approve.');
+    }
+  }
+  if (table === 'reviews') {
+    if (changed && !['admin', 'super'].includes(role)) {
+      return err(403, 'Only a clinic admin can publish or unpublish reviews.');
+    }
+    if (!existing && next !== undefined && next.toLowerCase() !== 'pending' && !['admin', 'super'].includes(role)) {
+      return err(403, 'New reviews start as pending. Only a clinic admin can publish reviews.');
+    }
+  }
+  if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
+    return err(400, 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.');
+  }
+  return null;
+}
+
+// ---- Hard-delete guard for clinical/financial records (audit S5, 2026-11-30) ----
+function deleteGuardError(table, item) {
+  const st = String(item.status || '').toLowerCase();
+  if (table === 'invoices' && st === 'paid') {
+    return err(400, 'A paid invoice cannot be deleted — it is a financial record.');
+  }
+  if (table === 'prescriptions' && st === 'approved') {
+    return err(400, 'An approved prescription cannot be deleted — it is a clinical record.');
+  }
+  if (table === 'consents' && st === 'accepted') {
+    return err(400, 'An accepted consent cannot be deleted — it is a clinical record.');
+  }
+  if (table === 'estimates' && st === 'approved') {
+    return err(400, 'An approved estimate cannot be deleted — it is a financial record.');
+  }
+  return null;
+}
+
+// Social posts are never actually posted by this system — normalize any
+// "published" write to "draft-ready" (mirrors server/api.js).
+function normalizeSocialStatus(body) {
+  if (body && typeof body.status === 'string' && body.status.toLowerCase() === 'published') {
+    body.status = 'draft-ready';
+  }
 }
 
 function slotOpen(date, time, dentistId) {
@@ -1066,6 +1125,11 @@ function botDraftApprove(id, body) {
   if (BOT_BANNED.some((re) => re.test(text))) throw err(400, 'Message contains a banned word/claim. Edit it before approving.');
   const sent = sendWhatsApp({ phone: draft.phone, patientId: draft.patientId, text, category: draft.category });
   draft.status = 'sent'; draft.messageId = sent.message.id; draft.sentText = text;
+  // A recall reminder draft that actually sent closes its recall entry.
+  if (draft.recallId) {
+    const recall = (db.recall || []).find((r) => String(r.id) === String(draft.recallId));
+    if (recall) { recall.status = 'Sent'; recall.sentAt = todayISO(); recall.messageId = sent.message.id; }
+  }
   draft.decidedAt = new Date().toISOString(); draft.decidedBy = st.staff.email || 'staff';
   db.botLogs.push({ id: nextId(), tenantId: PUBLIC_TENANT, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'approved-sent-simulated', createdAt: draft.decidedAt });
   persist();
@@ -1158,8 +1222,66 @@ function jobsRunDemo(body) {
   return { ok: true, job: { type: 'automations', dryRun, limit, ranOn: today }, totals, results, simulated: true };
 }
 
+// ---- Public contact form → Lead CRM (audit P1 fix, 2026-11-30) ----
+// Mirrors server/api.js POST /contact: creates a real Lead CRM entry.
+function createContactLead(body) {
+  const { name, phone, message } = body || {};
+  if (!name || !String(name).trim()) throw err(400, 'Please enter your name.');
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedPhone) throw err(400, 'Please enter a valid 10-digit Indian mobile number.');
+  const lead = {
+    id: nextId(), tenantId: PUBLIC_TENANT,
+    name: String(name).trim().slice(0, 80),
+    phone: normalizedPhone,
+    source: 'website-contact',
+    score: 50,
+    status: 'New',
+    notes: String(message || '').trim().slice(0, 1000),
+    created_date: new Date().toISOString()
+  };
+  db.leads.push(lead);
+  persist();
+  return { ok: true, leadId: lead.id, message: 'Message received. The clinic will contact you during working hours.' };
+}
+
+// ---- Recall reminder draft (audit A2 fix, 2026-11-30) ----
+// Mirrors server/api.js POST /recall/:id/reminder-draft: creates a PENDING bot
+// draft and marks the recall DraftCreated. Nothing is sent here.
+function recallReminderDraft(id) {
+  staff();
+  const t = tid();
+  if (t === null) throw err(400, 'Pick a clinic first.');
+  const recall = sc(db.recall || [], t).find((r) => String(r.id) === String(id));
+  if (!recall) throw err(404, 'Recall entry not found.');
+  if (String(recall.status || '').toLowerCase() === 'sent') {
+    throw err(400, 'This recall reminder has already been sent.');
+  }
+  const patient = sc(db.patients, t).find((p) => String(p.id) === String(recall.patientId));
+  const phone = patient ? normalizePhone(patient.phone) : null;
+  if (!patient || !phone) {
+    throw err(400, 'Patient phone number not found for this recall. Add a valid 10-digit number first.');
+  }
+  if (recall.draftId) {
+    const existing = db.botDrafts.find((d) => String(d.id) === String(recall.draftId));
+    if (existing && existing.status === 'pending') {
+      throw err(400, 'A reminder draft for this recall is already waiting for approval (Automations → Approval Queue).');
+    }
+  }
+  const draft = createBotDraftDemo({ patient, phone, inboundText: `[recall:${recall.type || 'checkup'}]`, source: 'recall', flowOverride: 'recall', categoryOverride: 'marketing' });
+  draft.recallId = recall.id;
+  recall.status = 'DraftCreated';
+  recall.draftId = draft.id;
+  persist();
+  return { ok: true, draft: clone(draft), recall: clone(recall), note: 'Draft created for approval. Nothing has been sent yet.' };
+}
+
 function routePost(path, body) {
   if (path === '/auth/login') return login(body);
+  if (path === '/contact') return createContactLead(body);
+  {
+    const m = path.match(/^\/recall\/([^/]+)\/reminder-draft$/);
+    if (m) return recallReminderDraft(m[1]);
+  }
   if (path === '/auth/change-password') return changePassword(body);
   if (path === '/auth/logout') return { ok: true };
   if (path === '/bookings') return createBooking(body);
@@ -1201,6 +1323,9 @@ function routePost(path, body) {
     }
     const allowTenantId = st.staff.role === 'super';
     const clean = sanitizeBody(body, { allowTenantId });
+    const sgErr = statusGuardError(parts[0], null, clean, st.staff.role);
+    if (sgErr) throw sgErr;
+    if (parts[0] === 'socialPosts') normalizeSocialStatus(clean);
     if (parts[0] === 'automations') {
       if (/discount|coupon|offer|%\s*off/i.test(`${clean.name || ''} ${clean.trigger || ''} ${clean.action || ''}`)) throw err(400, 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be created.');
       if (clean.key !== undefined && !BOT_RULES[clean.key]) throw err(400, 'Unknown automation key. Use a registered rule key.');
@@ -1305,6 +1430,9 @@ function routePut(path, body) {
     }
     const st = staff();
     const patch = sanitizeBody(body, { allowTenantId: st.staff.role === 'super' });
+    const sgErr = statusGuardError(parts[0], arr[i], patch, st.staff.role);
+    if (sgErr) throw sgErr;
+    if (parts[0] === 'socialPosts') normalizeSocialStatus(patch);
     if (parts[0] === 'invoices' && patch.amount !== undefined) {
       const amt = Number(patch.amount);
       if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid invoice amount.');
@@ -1347,6 +1475,8 @@ function routeDel(path) {
     if (t !== null && String(item.tenantId || PUBLIC_TENANT) !== String(t)) {
       throw err(403, 'This record belongs to another clinic.');
     }
+    const dgErr = deleteGuardError(parts[0], item);
+    if (dgErr) throw dgErr;
     full.splice(i, 1);
     persist();
     return { ok: true };

@@ -11,6 +11,12 @@
   "daysOpen": "Mon – Sat",
   "services": [
    {
+    "name": "Consultation & Check-up",
+    "price": 500,
+    "desc": "Complete oral check-up with the dentist, including a clear treatment plan and price estimate before you decide.",
+    "photo": "assets/demo/checkup.jpg"
+   },
+   {
     "name": "Cleanings & Polishing",
     "price": 800,
     "desc": "Routine scaling and polishing for healthy gums.",
@@ -1063,8 +1069,8 @@
    "platform": "Instagram",
    "content": "Behind the scenes at SmileCraft — meet our sterilization-first operatory setup! #dentalsafety #bengaluru",
    "scheduledDate": "2026-11-20",
-   "status": "published",
-   "likes": 132,
+   "status": "draft-ready",
+   "likes": 0,
    "tenantId": 1
   },
   {
@@ -1072,8 +1078,8 @@
    "platform": "Facebook",
    "content": "Invisalign special this month — free consultation + scan. Book now!",
    "scheduledDate": "2026-11-22",
-   "status": "published",
-   "likes": 87,
+   "status": "draft-ready",
+   "likes": 0,
    "tenantId": 1
   },
   {

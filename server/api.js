@@ -403,6 +403,67 @@ function isSlotStillOpen(date, time, dentistId) {
   );
 }
 
+// ---- Role guards on sensitive status transitions (audit S1/S2, 2026-11-30) ----
+// Generic CRUD must not let any logged-in staff perform medicolegal or
+// moderation actions: only a dentist approves prescriptions; only a clinic
+// admin (or the agency owner) publishes/unpublishes reviews. A recall can
+// never be marked "Sent" by hand — it becomes Sent only via the reminder-draft
+// approval flow or the reminder job after an actual send.
+function statusGuardError(table, existing, body, role) {
+  const next = body.status !== undefined ? String(body.status) : undefined;
+  const cur = existing ? String(existing.status || '') : '';
+  const changed = next !== undefined && next.toLowerCase() !== cur.toLowerCase();
+  if (table === 'prescriptions') {
+    const wantsApproval = (changed && next.toLowerCase() === 'approved')
+      || (cur.toLowerCase() === 'approved' && changed)
+      || body.approvedBy !== undefined || body.approvedAt !== undefined;
+    if (wantsApproval && role !== 'dentist') {
+      return { status: 403, error: 'Only a dentist can approve a prescription or change an approved one.' };
+    }
+    if (!existing && next !== undefined && next.toLowerCase() !== 'draft' && role !== 'dentist') {
+      return { status: 403, error: 'New prescriptions start as Draft. Only a dentist can approve.' };
+    }
+  }
+  if (table === 'reviews') {
+    if (changed && !['admin', 'super'].includes(role)) {
+      return { status: 403, error: 'Only a clinic admin can publish or unpublish reviews.' };
+    }
+    if (!existing && next !== undefined && next.toLowerCase() !== 'pending' && !['admin', 'super'].includes(role)) {
+      return { status: 403, error: 'New reviews start as pending. Only a clinic admin can publish reviews.' };
+    }
+  }
+  if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
+    return { status: 400, error: 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.' };
+  }
+  return null;
+}
+
+// ---- Hard-delete guard for clinical/financial records (audit S5, 2026-11-30) ----
+function deleteGuardError(table, item) {
+  const st = String(item.status || '').toLowerCase();
+  if (table === 'invoices' && st === 'paid') {
+    return { status: 400, error: 'A paid invoice cannot be deleted — it is a financial record.' };
+  }
+  if (table === 'prescriptions' && st === 'approved') {
+    return { status: 400, error: 'An approved prescription cannot be deleted — it is a clinical record.' };
+  }
+  if (table === 'consents' && st === 'accepted') {
+    return { status: 400, error: 'An accepted consent cannot be deleted — it is a clinical record.' };
+  }
+  if (table === 'estimates' && st === 'approved') {
+    return { status: 400, error: 'An approved estimate cannot be deleted — it is a financial record.' };
+  }
+  return null;
+}
+
+// Social posts are never actually posted by this system, so a "published"
+// status would be a false claim. Normalize any such write to "draft-ready".
+function normalizeSocialStatus(body) {
+  if (body && typeof body.status === 'string' && body.status.toLowerCase() === 'published') {
+    body.status = 'draft-ready';
+  }
+}
+
 router.post('/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   const key = String(email || '').toLowerCase().trim() + '@' + (req.ip || 'unknown');
@@ -884,6 +945,11 @@ router.post('/bot/drafts/:id/approve', async (req, res) => {
   draft.decidedBy = s.staff.email || s.staff.name || 'staff';
   if (result.ok) {
     draft.status = 'sent'; draft.messageId = result.message.id; draft.sentText = text;
+    // A recall reminder draft that actually sent closes its recall entry.
+    if (draft.recallId) {
+      const recall = (db.recall || []).find((r) => String(r.id) === String(draft.recallId) && String(r.tenantId || PUBLIC_TENANT) === String(draft.tenantId));
+      if (recall) { recall.status = 'Sent'; recall.sentAt = draft.decidedAt.slice(0, 10); recall.messageId = result.message.id; }
+    }
     db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'approved-sent', createdAt: draft.decidedAt });
     save();
     return res.json({ draft });
@@ -911,6 +977,44 @@ router.post('/bot/drafts/:id/reject', (req, res) => {
   db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: 'rejected', createdAt: draft.decidedAt });
   save();
   res.json({ draft });
+});
+
+// ---- Recall reminder draft (audit A2 fix, 2026-11-30) ----
+// "Send Reminder" used to just flip the recall status to Sent without sending
+// anything. Now it creates a PENDING bot draft in the approval queue and marks
+// the recall DraftCreated. The recall becomes Sent only when a human approves
+// the draft and the shared deliverWhatsApp gate actually sends it.
+router.post('/recall/:id/reminder-draft', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const tenantId = tid(req);
+  if (tenantId === null) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const recall = sc(db.recall || [], tenantId).find((r) => String(r.id) === String(req.params.id));
+  if (!recall) return res.status(404).json({ error: 'Recall entry not found.' });
+  if (String(recall.status || '').toLowerCase() === 'sent') {
+    return res.status(400).json({ error: 'This recall reminder has already been sent.' });
+  }
+  const patient = sc(db.patients, tenantId).find((p) => String(p.id) === String(recall.patientId));
+  const phone = patient ? normalizePhone(patient.phone) : null;
+  if (!patient || !phone) {
+    return res.status(400).json({ error: 'Patient phone number not found for this recall. Add a valid 10-digit number first.' });
+  }
+  if (recall.draftId) {
+    const existing = db.botDrafts.find((d) => String(d.id) === String(recall.draftId));
+    if (existing && existing.status === 'pending') {
+      return res.status(400).json({ error: 'A reminder draft for this recall is already waiting for approval (Automations → Approval Queue).' });
+    }
+  }
+  const draft = createBotDraft({
+    tenantId, patient, phone,
+    inboundText: `[recall:${recall.type || 'checkup'}]`,
+    source: 'recall', flowOverride: 'recall', categoryOverride: 'marketing'
+  });
+  draft.recallId = recall.id;
+  recall.status = 'DraftCreated';
+  recall.draftId = draft.id;
+  save();
+  res.status(201).json({ ok: true, draft, recall, note: 'Draft created for approval. Nothing has been sent yet.' });
 });
 
 // ---- Automations executor ----
@@ -1322,6 +1426,9 @@ TABLES.forEach((t) => {
     }
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
+    const sgErr = statusGuardError(t, null, body, s.staff.role);
+    if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
+    if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations') {
       if (bot.isBannedRule(body)) return res.status(400).json({ error: 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be created.' });
       if (body.key !== undefined && !bot.AUTOMATION_RULES[body.key]) return res.status(400).json({ error: 'Unknown automation key. Use a registered rule key.' });
@@ -1375,6 +1482,9 @@ TABLES.forEach((t) => {
     }
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
+    const sgErr = statusGuardError(t, arr[i], body, s.staff.role);
+    if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
+    if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations' && bot.isBannedRule({ ...arr[i], ...body })) {
       return res.status(400).json({ error: 'Discount/coupon/offer automation rules are banned (NDC/NMC) and cannot be saved.' });
     }
@@ -1424,6 +1534,8 @@ TABLES.forEach((t) => {
     if (t !== 'tenants' && active !== null && String(arr[i].tenantId || PUBLIC_TENANT) !== String(active)) {
       return res.status(403).json({ error: 'This record belongs to another clinic.' });
     }
+    const dgErr = deleteGuardError(t, arr[i]);
+    if (dgErr) return res.status(dgErr.status).json({ error: dgErr.error });
     arr.splice(i, 1);
     save();
     res.json({ ok: true });
@@ -1731,6 +1843,33 @@ router.post('/reviews/public', (req, res) => {
   db.reviews.push(review);
   save();
   res.json({ ok: true, reviewId: review.id });
+});
+
+// ---- Public contact form → Lead CRM (audit P1 fix, 2026-11-30) ----
+// The contact form used to show "We will call you back" without recording
+// anything. It now creates a real Lead CRM entry (tenant 1, the public
+// website's clinic) so the enquiry is never lost.
+router.post('/contact', (req, res) => {
+  if (publicRateLimited(req, 'contact', 8)) {
+    return res.status(429).json({ error: 'Too many messages from this network. Please try again later.' });
+  }
+  const { name, phone, message } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Please enter your name.' });
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedPhone) return res.status(400).json({ error: 'Please enter a valid 10-digit Indian mobile number.' });
+  const lead = {
+    id: nextId(), tenantId: PUBLIC_TENANT,
+    name: String(name).trim().slice(0, 80),
+    phone: normalizedPhone,
+    source: 'website-contact',
+    score: 50,
+    status: 'New',
+    notes: String(message || '').trim().slice(0, 1000),
+    created_date: new Date().toISOString()
+  };
+  db.leads.push(lead);
+  save();
+  res.status(201).json({ ok: true, leadId: lead.id, message: 'Message received. The clinic will contact you during working hours.' });
 });
 
 // ---- Patient portal (tenant 1) ----

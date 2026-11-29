@@ -17,6 +17,7 @@ import {
   statusVariant
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
+import { getSession } from '../../lib/auth';
 import { Star, Trash2 } from 'lucide-react';
 
 export default function ReviewsAdmin() {
@@ -29,6 +30,11 @@ export default function ReviewsAdmin() {
   const [selectedReview, setSelectedReview] = useState(null);
   const [responseText, setResponseText] = useState('');
   const [submittingResponse, setSubmittingResponse] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  // Moderation rule: only a clinic admin (or agency owner) publishes reviews.
+  const role = getSession()?.staff?.role;
+  const canPublish = ['admin', 'super'].includes(role);
 
   const fetchReviews = async () => {
     try {
@@ -47,11 +53,12 @@ export default function ReviewsAdmin() {
   }, []);
 
   const handlePublish = async (review) => {
+    setActionError('');
     try {
       await api.put(`/reviews/${review.id}`, { status: 'published' });
       fetchReviews();
     } catch (err) {
-      console.error('Error publishing review:', err);
+      setActionError(err.message || 'Could not publish this review.');
     }
   };
 
@@ -124,6 +131,10 @@ export default function ReviewsAdmin() {
   return (
     <div className="space-y-6">
       <PageHeader title="Reviews" subtitle="Manage patient reviews and ratings" />
+
+      {actionError && (
+        <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
+      )}
 
       {/* StatCards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -238,7 +249,7 @@ export default function ReviewsAdmin() {
                   )}
 
                   <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/40">
-                    {review.status === 'pending' && (
+                    {review.status === 'pending' && canPublish && (
                       <Button size="sm" onClick={() => handlePublish(review)}>
                         Publish
                       </Button>

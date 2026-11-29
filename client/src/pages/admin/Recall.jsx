@@ -20,6 +20,9 @@ export default function Recall() {
   const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [noticeError, setNoticeError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   // Form state
   const [patientId, setPatientId] = useState('');
@@ -78,21 +81,30 @@ export default function Recall() {
     }
   };
 
+  // Creates an approval-queue draft — nothing is sent until a human approves
+  // it in Automations. The recall becomes "Sent" only after a real send.
   const handleSendReminder = async (id) => {
+    setNotice('');
+    setNoticeError('');
     try {
-      await api.put(`/recall/${id}`, { status: 'Sent' });
+      await api.post(`/recall/${id}/reminder-draft`, {});
+      setNotice('Reminder draft created. Approve it in Automations → Approval Queue — nothing has been sent yet.');
       fetchData();
     } catch (err) {
-      console.error('Failed to update recall status:', err);
+      setNoticeError(err.message || 'Could not create the reminder draft.');
     }
   };
 
   const handleDelete = async (id) => {
+    setNotice('');
+    setNoticeError('');
     try {
       await api.del(`/recall/${id}`);
+      setConfirmDelete(null);
       fetchData();
     } catch (err) {
-      console.error('Failed to delete recall:', err);
+      setNoticeError(err.message || 'Could not delete this recall.');
+      setConfirmDelete(null);
     }
   };
 
@@ -116,6 +128,13 @@ export default function Recall() {
           </Button>
         }
       />
+
+      {notice && (
+        <p className="rounded-md bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800 font-medium">{notice}</p>
+      )}
+      {noticeError && (
+        <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{noticeError}</p>
+      )}
 
       {loading ? (
         <div className="py-8 text-center text-muted-foreground">Loading…</div>
@@ -171,16 +190,16 @@ export default function Recall() {
                           <Button
                             size="sm"
                             variant="outline"
-                            disabled={item.status === 'Sent'}
+                            disabled={item.status === 'Sent' || item.status === 'DraftCreated'}
                             onClick={() => handleSendReminder(item.id)}
                           >
                             <Send className="h-3.5 w-3.5" />
-                            {item.status === 'Sent' ? 'Sent' : 'Send Reminder'}
+                            {item.status === 'Sent' ? 'Sent' : item.status === 'DraftCreated' ? 'Draft ready' : 'Create Reminder Draft'}
                           </Button>
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDelete(item.id)}
+                            onClick={() => setConfirmDelete(item)}
                             className="text-destructive hover:text-destructive"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -250,6 +269,27 @@ export default function Recall() {
             </Select>
           </div>
         </form>
+      </Modal>
+
+      {/* Delete confirm */}
+      <Modal
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title="Delete this recall?"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmDelete(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => handleDelete(confirmDelete.id)}>
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          This recall reminder for {confirmDelete ? getPatientName(confirmDelete.patientId) : ''} will be removed permanently.
+        </p>
       </Modal>
     </div>
   );

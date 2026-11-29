@@ -16,6 +16,8 @@ import { MessageCircle, Send } from 'lucide-react';
 export default function WhatsApp() {
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Real connection state from Integrations config — never a hardcoded badge.
+  const [whatsappConnected, setWhatsappConnected] = useState(false);
   const [selectedChatId, setSelectedChatId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
@@ -46,6 +48,13 @@ export default function WhatsApp() {
 
   useEffect(() => {
     fetchChats();
+    api.get('/integrations')
+      .then((data) => {
+        const integrations = Array.isArray(data) ? (data[0]?.integrations || {}) : (data?.integrations || {});
+        const cfg = integrations?.whatsapp?.config || {};
+        setWhatsappConnected(!!(cfg.apiKey && cfg.phoneNumberId));
+      })
+      .catch(() => setWhatsappConnected(false));
   }, []);
 
   const selectedChat = chats.find((c) => c.id === selectedChatId) || chats[0];
@@ -195,7 +204,9 @@ export default function WhatsApp() {
                       <p className="text-xs text-muted-foreground">{selectedChat.phone}</p>
                     </div>
                   </div>
-                  <Badge variant="success">Connected</Badge>
+                  {whatsappConnected
+                    ? <Badge variant="success">Connected</Badge>
+                    : <Badge variant="warning">Not connected — demo inbox</Badge>}
                 </div>
 
                 {/* Messages Body */}

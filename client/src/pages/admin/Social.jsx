@@ -130,7 +130,7 @@ export default function Social() {
     <div className="space-y-6">
       <PageHeader
         title="Social Media"
-        subtitle="Schedule and track posts"
+        subtitle="Drafts only — posts are not published to any platform from here. Copy the text and post it yourself."
         actions={
           <Button onClick={() => setOpenModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
@@ -158,7 +158,7 @@ export default function Social() {
                       </p>
                     </div>
                   </div>
-                  <Badge variant={statusVariant(post.status)}>{post.status}</Badge>
+                  <Badge variant={statusVariant(post.status)}>{{ published: 'draft-ready', 'draft-ready': 'draft-ready' }[String(post.status || '').toLowerCase()] || post.status}</Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col justify-between">
@@ -247,8 +247,8 @@ export default function Social() {
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
               >
                 <option value="draft">Draft</option>
+                <option value="draft-ready">Draft ready</option>
                 <option value="scheduled">Scheduled</option>
-                <option value="published">Published</option>
               </Select>
             </div>
           </div>

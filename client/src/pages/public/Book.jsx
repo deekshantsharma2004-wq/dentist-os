@@ -197,9 +197,9 @@ export default function Book() {
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-3xl font-bold">Booking Confirmed!</h1>
+            <h1 className="text-3xl font-bold">Booking Request Received!</h1>
             <p className="text-sm text-muted-foreground">
-              We will send you a reminder. See you soon!
+              The clinic will confirm your appointment on call or WhatsApp. Your slot is requested, not yet confirmed.
             </p>
           </div>
 

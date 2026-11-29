@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
-import { Card, Avatar, Badge, StarRating } from '../../components/ui';
+import { Card, Avatar, Badge } from '../../components/ui';
 import { Reveal, SafeImg, asset } from '../../lib/motion';
 import { Calendar } from 'lucide-react';
 import { usePageMeta } from '../../lib/seo';
@@ -88,7 +88,6 @@ export default function Team() {
                   <div className="space-y-1.5 w-full">
                     <h2 className="font-bold text-lg">{dentist.name}</h2>
                     <div><Badge variant="primary">{dentist.specialty}</Badge></div>
-                    <div className="flex justify-center pt-1"><StarRating value={dentist.rating} /></div>
                   </div>
                   {dentist.days && (
                     <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground font-medium">

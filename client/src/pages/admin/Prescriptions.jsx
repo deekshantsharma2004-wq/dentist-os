@@ -17,7 +17,10 @@ export default function Prescriptions() {
   const empty = { patientId: '', dentistId: '', date: todayISO(), diagnosis: '', medicines: '', advice: '', status: 'Draft' };
   const [form, setForm] = useState(empty);
   const role = getSession()?.staff?.role;
-  const canApprove = ['dentist', 'admin', 'super'].includes(role);
+  // Medicolegal rule: only a dentist approves prescriptions (server enforces too).
+  const canApprove = role === 'dentist';
+  const [actionError, setActionError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const fetchData = async () => {
     try {
@@ -44,11 +47,26 @@ export default function Prescriptions() {
 
   const approve = async (r) => {
     if (!canApprove) return;
-    const staffName = getSession()?.staff?.name || 'Dentist';
-    await api.put(`/prescriptions/${r.id}`, { status: 'Approved', approvedBy: staffName, approvedAt: todayISO() });
-    fetchData();
+    setActionError('');
+    try {
+      const staffName = getSession()?.staff?.name || 'Dentist';
+      await api.put(`/prescriptions/${r.id}`, { status: 'Approved', approvedBy: staffName, approvedAt: todayISO() });
+      fetchData();
+    } catch (err) {
+      setActionError(err.message || 'Could not approve this prescription.');
+    }
   };
-  const handleDelete = async (id) => { if (!window.confirm('Delete this prescription draft?')) return; await api.del(`/prescriptions/${id}`); fetchData(); };
+  const handleDelete = async (id) => {
+    setActionError('');
+    try {
+      await api.del(`/prescriptions/${id}`);
+      setConfirmDelete(null);
+      fetchData();
+    } catch (err) {
+      setActionError(err.message || 'Could not delete this prescription.');
+      setConfirmDelete(null);
+    }
+  };
 
   if (loading) return <div className="p-6 text-muted-foreground">Loading…</div>;
   const conflict = allergyConflict(patientOf(form.patientId), form.medicines);
@@ -56,6 +74,9 @@ export default function Prescriptions() {
   return (
     <div className="space-y-6">
       <PageHeader title="Prescriptions (e-Rx)" subtitle="Draft first — only a dentist can approve. Approved Rx can be printed / saved as PDF." actions={<Button onClick={openAdd}><Plus className="h-4 w-4" /> New Prescription</Button>} />
+      {actionError && (
+        <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
+      )}
       <Card>
         {rows.length === 0 ? <EmptyState title="No prescriptions" subtitle="Create a draft; a dentist approves before it is given to the patient." /> : (
           <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -70,7 +91,7 @@ export default function Prescriptions() {
                   {r.status === 'Draft' && canApprove && <Button variant="ghost" size="sm" onClick={() => approve(r)} title="Approve (dentist only)"><CheckCircle2 className="h-4 w-4 text-emerald-600" /></Button>}
                   {r.status === 'Approved' && <Button variant="ghost" size="sm" onClick={() => setPrintRow(r)} title="Print / Save PDF"><Printer className="h-4 w-4" /></Button>}
                   <Button variant="ghost" size="sm" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-                  <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(r.id)}><Trash2 className="h-4 w-4" /></Button>
+                  {r.status !== 'Approved' && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmDelete(r)} title="Delete draft"><Trash2 className="h-4 w-4" /></Button>}
                 </div></td>
               </tr>))}</tbody>
           </table></div>
@@ -92,6 +113,11 @@ export default function Prescriptions() {
           <div><label className="mb-1 block text-sm font-medium">Advice</label><Textarea rows={2} value={form.advice} onChange={(e) => setForm({ ...form, advice: e.target.value })} /></div>
           <p className="text-xs text-muted-foreground">Saved as Draft. It becomes valid only after a dentist approves it and signs the printed copy with name, qualification and registration number.</p>
         </form>
+      </Modal>
+
+      <Modal open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title="Delete this prescription draft?"
+        footer={<><Button variant="outline" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="destructive" onClick={() => handleDelete(confirmDelete.id)}>Delete</Button></>}>
+        <p className="text-sm text-muted-foreground">This draft prescription will be removed permanently. Approved prescriptions cannot be deleted.</p>
       </Modal>
 
       <Modal open={!!printRow} onClose={() => setPrintRow(null)} title="Prescription — Print / Save as PDF"

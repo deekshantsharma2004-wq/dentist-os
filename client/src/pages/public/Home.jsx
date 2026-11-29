@@ -367,7 +367,7 @@ export default function Home() {
           Book your consultation today with our experienced Bengaluru dentists.
         </p>
         <div>
-          <Button size="lg" className="bg-background text-foreground hover:bg-background/90" onClick={() => navigate('/book')}>
+          <Button size="lg" className="bg-background text-foreground hover:bg-background/90" onClick={() => navigate('/book?service=Consultation%20%26%20Check-up')}>
             Book Now
           </Button>
         </div>

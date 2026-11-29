@@ -34,6 +34,8 @@ export default function Consents() {
   const [modalOpen, setModalOpen] = useState(false);
   const [viewRow, setViewRow] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [actionError, setActionError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const emptyConsent = { patientId: '', procedure: 'Extraction', tooth: '', language: 'EN', templateVersion: 'v1-draft', status: 'Pending', guardianName: '' };
   const emptyEst = { patientId: '', treatmentPlanId: '', title: '', amount: '', status: 'Sent', notes: '' };
   const [form, setForm] = useState(emptyConsent);
@@ -67,7 +69,17 @@ export default function Consents() {
       setModalOpen(false); fetchData();
     } catch (err) { console.error(err); }
   };
-  const handleDelete = async (id) => { if (!window.confirm('Delete this record?')) return; await api.del(`/${tab === 'consents' ? 'consents' : 'estimates'}/${id}`); fetchData(); };
+  const handleDelete = async (id) => {
+    setActionError('');
+    try {
+      await api.del(`/${tab === 'consents' ? 'consents' : 'estimates'}/${id}`);
+      setConfirmDelete(null);
+      fetchData();
+    } catch (err) {
+      setActionError(err.message || 'Could not delete this record.');
+      setConfirmDelete(null);
+    }
+  };
   const setStatus = async (r, status) => {
     const table = tab === 'consents' ? 'consents' : 'estimates';
     const patch = tab === 'consents'
@@ -82,6 +94,9 @@ export default function Consents() {
     <div className="space-y-6">
       <PageHeader title="Consent & Estimates" subtitle="Procedure consent (EN/HI) + treatment estimate approval. Fees are factual only — no discounts, no guarantees."
         actions={<Button onClick={openAdd}><Plus className="h-4 w-4" /> {tab === 'consents' ? 'New Consent' : 'New Estimate'}</Button>} />
+      {actionError && (
+        <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{actionError}</p>
+      )}
       <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
         Consent wording below is a <strong>draft (v1-draft)</strong> — get it approved by the clinic’s lawyer before using it with real patients. For minors, a parent/guardian must consent.
       </div>
@@ -106,7 +121,7 @@ export default function Consents() {
                   <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" onClick={() => setViewRow(r)}><Eye className="h-4 w-4" /></Button>
                     <Button variant="ghost" size="sm" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(r.id)}><Trash2 className="h-4 w-4" /></Button>
+                    {r.status !== 'Accepted' && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmDelete(r)} title="Delete"><Trash2 className="h-4 w-4" /></Button>}
                   </div></td>
                 </tr>))}</tbody>
             </table></div>
@@ -124,13 +139,18 @@ export default function Consents() {
                   <td className="px-4 py-3">{formatDate(r.approvedAt) || '—'}</td>
                   <td className="px-4 py-3 text-right"><div className="flex justify-end gap-1">
                     <Button variant="ghost" size="sm" onClick={() => openEdit(r)}><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="sm" className="text-destructive" onClick={() => handleDelete(r.id)}><Trash2 className="h-4 w-4" /></Button>
+                    {r.status !== 'Approved' && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setConfirmDelete(r)} title="Delete"><Trash2 className="h-4 w-4" /></Button>}
                   </div></td>
                 </tr>))}</tbody>
             </table></div>
           )
         )}
       </Card>
+
+      <Modal open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title="Delete this record?"
+        footer={<><Button variant="outline" onClick={() => setConfirmDelete(null)}>Cancel</Button><Button variant="destructive" onClick={() => handleDelete(confirmDelete.id)}>Delete</Button></>}>
+        <p className="text-sm text-muted-foreground">This record will be removed permanently. Accepted consents and approved estimates cannot be deleted.</p>
+      </Modal>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit' : tab === 'consents' ? 'New Consent' : 'New Estimate'}
         footer={<><Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button><Button onClick={handleSubmit}>Save</Button></>}>

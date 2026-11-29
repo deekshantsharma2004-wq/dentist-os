@@ -33,6 +33,7 @@ export default function Invoices() {
   const [linkMsg, setLinkMsg] = useState('');
   const [linkErr, setLinkErr] = useState('');
   const [scheduleFor, setScheduleFor] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const fetchData = async () => {
     try {
@@ -119,11 +120,14 @@ export default function Invoices() {
   };
 
   const handleDelete = async (id) => {
+    setLinkErr('');
     try {
       await api.del(`/invoices/${id}`);
+      setConfirmDelete(null);
       fetchData();
     } catch (err) {
-      console.error('Failed to delete invoice:', err);
+      setLinkErr(err.message || 'Could not delete this invoice.');
+      setConfirmDelete(null);
     }
   };
 
@@ -252,14 +256,17 @@ export default function Invoices() {
                             <Link2 className="h-4 w-4" /> Payment Link
                           </Button>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(inv.id)}
-                          className="text-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {inv.status !== 'Paid' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setConfirmDelete(inv)}
+                            className="text-destructive hover:text-destructive"
+                            title="Delete invoice"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -269,6 +276,27 @@ export default function Invoices() {
           </div>
         </Card>
       )}
+
+      {/* Delete confirm */}
+      <Modal
+        open={!!confirmDelete}
+        onClose={() => setConfirmDelete(null)}
+        title="Delete this invoice?"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setConfirmDelete(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={() => handleDelete(confirmDelete.id)}>
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          This invoice will be removed permanently. Paid invoices cannot be deleted — they are financial records.
+        </p>
+      </Modal>
 
       {/* New Invoice Modal */}
       <Modal

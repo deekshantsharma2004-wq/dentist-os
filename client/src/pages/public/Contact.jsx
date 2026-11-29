@@ -9,6 +9,8 @@ export default function Contact() {
   const [settings, setSettings] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -28,11 +30,33 @@ export default function Contact() {
   const hours = settings?.hours || '09:00 - 18:00';
   const daysOpen = settings?.daysOpen || 'Mon – Sat';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (form.name.trim() && form.phone.trim()) {
+    setFormError('');
+    if (!form.name.trim()) {
+      setFormError('Please enter your name.');
+      return;
+    }
+    const digits = form.phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      setFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    try {
+      setSubmitting(true);
+      // Creates a real Lead CRM entry at the clinic — the enquiry is recorded,
+      // not just shown a thank-you message.
+      await api.post('/contact', {
+        name: form.name.trim(),
+        phone: digits,
+        message: form.message.trim()
+      });
       setSubmitted(true);
       setForm({ name: '', phone: '', message: '' });
+    } catch (err) {
+      setFormError(err.message || 'Could not send your message. Please call the clinic instead.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -103,7 +127,7 @@ export default function Contact() {
 
           {submitted ? (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-6 text-center text-emerald-800 space-y-2">
-              <p className="font-semibold text-base">Thanks! We will call you back shortly.</p>
+              <p className="font-semibold text-base">Message received. The clinic will contact you during working hours.</p>
               <Button
                 size="sm"
                 variant="outline"
@@ -147,8 +171,12 @@ export default function Contact() {
                 />
               </div>
 
-              <Button type="submit" className="w-full">
-                Submit
+              {formError && (
+                <p className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 font-medium">{formError}</p>
+              )}
+
+              <Button type="submit" className="w-full" disabled={submitting}>
+                {submitting ? 'Sending...' : 'Submit'}
               </Button>
             </form>
           )}

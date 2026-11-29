@@ -3,6 +3,10 @@
 // Founder rule: photos only for services — no SVG stickers / 2D / 2.5D icons.
 
 export const SERVICE_PHOTOS = {
+  'Consultation & Check-up': {
+    src: 'assets/demo/checkup.jpg',
+    alt: 'Dentist examining a patient during a consultation check-up (demo stock photo)'
+  },
   'Cleanings & Polishing': {
     src: 'assets/demo/services/cleaning.jpg',
     alt: 'Dentist cleaning and polishing a patient\'s teeth (demo stock photo)'

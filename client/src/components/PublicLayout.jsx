@@ -32,6 +32,15 @@ export default function PublicLayout() {
 
   // Owner-controlled in Admin → Settings / Website Mgr
   const showBanner = siteSettings?.showOfferBanner === true && String(siteSettings?.offersText || '').trim();
+
+  // Clinic identity comes from settings (Admin → Settings) so a real clinic's
+  // own name/number/address show everywhere — never a hardcoded demo number.
+  const clinicName = siteSettings?.clinicName || 'SmileCraft Dental Clinic';
+  const clinicPhone = siteSettings?.phone || '+91 98765 43210';
+  const clinicTelHref = 'tel:+' + String(clinicPhone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
+  const clinicAddress = siteSettings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
+  const clinicEmail = siteSettings?.email || 'contact@smilecraftdental.com';
+  const clinicHours = `${siteSettings?.hours || '09:00 - 18:00'}, ${siteSettings?.daysOpen || 'Mon – Sat'}`;
   const visibleNav = nav.filter((n) => {
     if (!siteSettings) return true;
     if (n.to === '/services') return siteSettings.showServices !== false;
@@ -49,7 +58,7 @@ export default function PublicLayout() {
             <span className="rounded-full bg-primary/10 p-2">
               <HeartPulse className="h-5 w-5 text-primary" />
             </span>
-            <span className="text-base font-bold sm:text-lg">SmileCraft Dental Clinic</span>
+            <span className="text-base font-bold sm:text-lg">{clinicName}</span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
             {visibleNav.map((n) => (
@@ -122,7 +131,7 @@ export default function PublicLayout() {
         <div className="safe-bar fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-6xl items-stretch gap-2 px-3 pt-2.5">
             <a
-              href="tel:+919876543210"
+              href={clinicTelHref}
               className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-lg border border-input text-sm font-semibold"
             >
               <Phone className="h-4 w-4 text-primary" /> Call Clinic
@@ -141,19 +150,19 @@ export default function PublicLayout() {
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 md:gap-6 md:py-8 md:grid-cols-3">
           <div>
             <p className="flex items-center gap-2 font-semibold">
-              <HeartPulse className="h-5 w-5 text-primary" /> SmileCraft Dental Clinic
+              <HeartPulse className="h-5 w-5 text-primary" /> {clinicName}
             </p>
             <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> 12 MG Road, Bengaluru, Karnataka 560001
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0" /> {clinicAddress}
             </p>
-            <a href="tel:+919876543210" className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-              <Phone className="h-4 w-4" /> +91 98765 43210
+            <a href={clinicTelHref} className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
+              <Phone className="h-4 w-4" /> {clinicPhone}
             </a>
-            <a href="mailto:contact@smilecraftdental.com" className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-              <Mail className="h-4 w-4" /> contact@smilecraftdental.com
+            <a href={`mailto:${clinicEmail}`} className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
+              <Mail className="h-4 w-4" /> {clinicEmail}
             </a>
             <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
-              <Clock className="h-4 w-4" /> 09:00 - 18:00, Mon – Sat
+              <Clock className="h-4 w-4" /> {clinicHours}
             </p>
           </div>
           <div>
@@ -178,7 +187,7 @@ export default function PublicLayout() {
               <li><Link className="flex min-h-[44px] items-center hover:text-primary" to="/cookies">Cookies</Link></li>
             </ul>
             <p className="mt-4 text-xs text-muted-foreground">
-              © 2026 SmileCraft Dental Clinic. All rights reserved.
+              © 2026 {clinicName}. All rights reserved.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">Demo website — sample clinic data.</p>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
