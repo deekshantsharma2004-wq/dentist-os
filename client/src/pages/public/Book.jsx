@@ -242,7 +242,7 @@ export default function Book() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 space-y-8">
+    <div className="mx-auto max-w-4xl px-3 py-5 space-y-6 pb-28 sm:px-4 sm:py-8 sm:space-y-8 md:pb-8">
       <div className="text-center space-y-2">
         <h1 className="text-2xl md:text-3xl font-bold">Book an Appointment</h1>
         <p className="text-sm text-muted-foreground">
@@ -268,7 +268,7 @@ export default function Book() {
                   {s.id}
                 </div>
                 <span
-                  className={`text-xs hidden sm:inline font-medium ${
+                  className={`text-[11px] sm:text-xs font-medium text-center leading-tight ${
                     isCurrent ? 'text-foreground font-semibold' : 'text-muted-foreground'
                   }`}
                 >
@@ -295,7 +295,7 @@ export default function Book() {
       )}
 
       {/* STEP CONTENTS */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         {/* STEP 1: SERVICE + DENTIST */}
         {step === 1 && (
           <div className="space-y-4">
@@ -427,7 +427,7 @@ export default function Book() {
                         setSelectedTime('');
                         setStepError('');
                       }}
-                      className={`rounded-lg border px-2 py-2 text-center transition-all hover:border-primary/50 ${
+                      className={`min-h-[52px] rounded-lg border px-2 py-2 text-center transition-all hover:border-primary/50 ${
                         isSelected ? 'ring-2 ring-primary border-primary bg-primary/5' : 'bg-card'
                       }`}
                     >
@@ -492,7 +492,7 @@ export default function Book() {
                         setSelectedTime(s.time);
                         setStepError('');
                       }}
-                      className={`py-2 px-3 rounded-md border text-sm font-medium transition-all ${
+                      className={`min-h-[48px] py-2 px-3 rounded-md border text-sm font-medium transition-all ${
                         !s.available
                           ? 'opacity-50 border-muted bg-muted/30 cursor-not-allowed text-muted-foreground line-through'
                           : isSelected
@@ -646,8 +646,8 @@ export default function Book() {
           </div>
         )}
 
-        {/* Wizard Navigation Footer */}
-        <div className="mt-8 flex items-center justify-between border-t border-border/60 pt-4">
+        {/* Wizard Navigation — sticky bottom on phone (thumb + safe-area), inline on desktop */}
+        <div className="safe-bar fixed inset-x-0 bottom-0 z-40 mt-8 flex items-center justify-between gap-3 border-t border-border/60 bg-card/95 px-4 pt-3 backdrop-blur md:static md:border-t md:bg-transparent md:px-0 md:pt-4 md:backdrop-blur-0 md:pb-0">
           {step > 1 ? (
             <Button variant="outline" onClick={handleBack} disabled={submitting}>
               <ChevronLeft className="h-4 w-4" /> Back

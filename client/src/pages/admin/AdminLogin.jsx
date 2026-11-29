@@ -90,7 +90,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-muted/40 px-4 py-6">
       <div className="w-full max-w-4xl overflow-hidden rounded-lg border bg-card shadow-sm md:grid md:grid-cols-2">
         <div className="p-8">
           <Link to="/" className="mb-8 flex items-center gap-2">

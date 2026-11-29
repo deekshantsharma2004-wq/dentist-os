@@ -38,6 +38,17 @@
   /* iPhone Safari bottom bar ke peeche content na chhupe */
   .safe-bottom { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
   .safe-top { padding-top: env(safe-area-inset-top, 0px); }
+  .safe-bar { padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Phone-first hard rules (390px gate): no sideways scroll ever */
+html, body { overflow-x: clip; max-width: 100%; }
+img { max-width: 100%; }
+/* iOS Safari auto-zooms inputs under 16px — keep 16px on phone */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
+  /* Admin tables: scroll sideways inside their box, never break the page */
+  .overflow-x-auto > table { min-width: 560px; }
 }
 
 /* Premium motion — CSS only, no library. Scroll reveal + hover lift + image zoom. */

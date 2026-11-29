@@ -70,9 +70,9 @@ export default function Home() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10 space-y-10 md:space-y-14">
+    <div className="mx-auto max-w-6xl px-4 py-4 md:py-10 space-y-8 md:space-y-14">
       {/* Hero — real licensed stock photo, clearly a demo clinic */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-6 py-10 md:py-16">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-primary/10 via-primary/5 to-transparent px-4 py-6 sm:px-6 md:py-16">
         <div className="mx-auto grid max-w-6xl items-center gap-10 md:grid-cols-2">
           <Reveal className="space-y-6 text-center md:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
@@ -105,7 +105,7 @@ export default function Home() {
               />
             </div>
             <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>
-            <div className="hero-float absolute -bottom-5 left-3 right-3 sm:left-6 sm:right-auto rounded-2xl bg-card/95 backdrop-blur border border-border/60 shadow-lg px-4 py-3">
+            <div className="mt-3 rounded-2xl bg-card/95 backdrop-blur border border-border/60 shadow-lg px-4 py-3 sm:hero-float sm:absolute sm:-bottom-5 sm:left-6 sm:right-auto sm:mt-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">How booking works</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium">
                 <span className="inline-flex items-center gap-1.5"><Stethoscope className="h-3.5 w-3.5 text-primary" /> Choose treatment</span>

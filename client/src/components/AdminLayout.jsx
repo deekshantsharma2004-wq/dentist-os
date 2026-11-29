@@ -232,7 +232,7 @@ export default function AdminLayout() {
                 )}
               </button>
               {bellOpen && (
-                <div className="absolute right-0 top-11 z-50 w-80 rounded-lg border bg-popover p-2 shadow-lg">
+                <div className="absolute right-0 top-11 z-50 w-[calc(100vw-2rem)] max-w-80 rounded-lg border bg-popover p-2 shadow-lg">
                   {notes.length === 0 ? (
                     <p className="px-3 py-4 text-center text-sm text-muted-foreground">All caught up 🎉</p>
                   ) : (
