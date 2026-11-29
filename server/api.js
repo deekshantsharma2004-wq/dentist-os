@@ -57,7 +57,10 @@ for (const table of ['legalRequests', 'securityIncidents', 'botDrafts', 'botLogs
   }
   if (changed) save();
 }
-const PUBLIC_TENANT = 1; // the clinic that owns the public website
+// The clinic that owns the public website. Per-clinic production deploys set
+// PUBLIC_TENANT_ID (e.g. 4 for the Anupama personalized build); demo equivalent
+// is ?clinic=<slug> in client/src/lib/api-demo.js.
+const PUBLIC_TENANT = Number(process.env.PUBLIC_TENANT_ID) || 1;
 
 // ---- Auth: in-memory token sessions (demo-grade; swap for JWT in production hardening) ----
 const SESSIONS = {}; // token -> { staff, tenant, viewTenantId, expiresAt }
@@ -327,7 +330,8 @@ function validateSettingsPatch(patch) {
     if (!Array.isArray(patch.services)) return { error: 'Services must be a list.' };
     patch.services = patch.services.slice(0, 40).map((s) => ({
       name: String(s?.name || '').slice(0, 120).trim(),
-      price: Math.max(0, Number(s?.price) || 0),
+      // Blank price = "Price on consultation" (null) — never invent a price.
+      price: (s?.price === null || s?.price === undefined || s?.price === '') ? null : Math.max(0, Number(s.price) || 0),
       desc: String(s?.desc || '').slice(0, 500),
       ...(s?.photo ? { photo: String(s.photo).slice(0, 500) } : {}),
       ...(s?.duration ? { duration: String(s.duration).slice(0, 60) } : {})
@@ -1998,9 +2002,9 @@ router.get('/settings/mine', (req, res) => {
   res.json(tenantSettings(tid(req) ?? 1));
 });
 
-// /settings is ALWAYS the public website (tenant 1) — staff sessions must not
-// change what the public site shows. Staff pages use /settings/mine.
-router.get('/settings', (req, res) => res.json(tenantSettings(1)));
+// /settings is ALWAYS the public website (PUBLIC_TENANT) — staff sessions must
+// not change what the public site shows. Staff pages use /settings/mine.
+router.get('/settings', (req, res) => res.json(tenantSettings(PUBLIC_TENANT)));
 router.put('/settings', (req, res) => {
   const s = staff(req);
   if (!s) return res.status(401).json({ error: 'Please sign in.' });

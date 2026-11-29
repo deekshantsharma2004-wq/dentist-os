@@ -32,6 +32,12 @@ export default function Portal() {
 
   // Portal session data
   const [portalData, setPortalData] = useState(null);
+  const [clinicPhone, setClinicPhone] = useState('');
+
+  // Clinic phone for the "Need to Reschedule?" card — from settings, never hardcoded.
+  useEffect(() => {
+    api.get('/settings').then((d) => { if (d?.phone) setClinicPhone(d.phone); }).catch(() => {});
+  }, []);
 
   // Registration state
   const [regForm, setRegForm] = useState({
@@ -221,7 +227,7 @@ export default function Portal() {
               <Phone className="h-4 w-4" /> <span className="text-xs font-semibold uppercase tracking-wide">Need to Reschedule?</span>
             </div>
             <p className="text-xs text-muted-foreground">Call the clinic and we'll move your appointment for you.</p>
-            <p className="text-sm font-semibold">+91 98765 43210</p>
+            {clinicPhone && <p className="text-sm font-semibold">{clinicPhone}</p>}
           </Card>
         </div>
 

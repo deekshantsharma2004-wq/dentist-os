@@ -127,3 +127,11 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Patient Profile (/admin/patients/:id, founder add-on): naam click → poori profile — details edit, appointments, plans+estimates, tooth chart summary, prescriptions (dentist approve), invoices, lab cases, consents, intake, X-rays, clinical notes; har section role ke hisaab se (locked section = saaf note, page crash nahi)
 - ✅ Parity fix: server me generic GET /:table/:id missing tha (demo me tha) — joda gaya
 - Smoke: dono build PASS, server API 28/28 PASS (temp DB port 4022), demo api-demo jsdom run-test 16/16 PASS. Deploy nahi hua — parent karega. Visual browser click-through + iPhone render abhi baki (parent/founder).
+
+## Anupama personalized tenant (30 Nov 2026, research/47 — founder order "mano wo apni client hai")
+- ✅ Tenant 4 `anupama` (Dr Anupama's Dental & Facial Aesthetics, Vaishali Nagar Jaipur) seed me: apni settings (17 services — dental + facial aesthetics, sab price null = "Price on consultation", koi fake price/review/patient nahi), dentist Dr. Anupama Soni (MDS Gold Medalist, research/35b facts), demo admin login, khaali patient data
+- ✅ Public site switch: demo me `?clinic=anupama` (session-sticky), server me `PUBLIC_TENANT_ID` env — default SmileCraft (tenant 1) bilkul unchanged
+- ✅ Price-null support server+demo (sanitizer blank→null; Services/Home/Book "Price on consultation" dikhate hain, total "confirmed at consultation"); Settings me price blank chhodna = on-consultation
+- ✅ Hardcoded SmileCraft visible text settings-driven (Book header/consent, Home badge/CTA, Reviews intro, Portal phone, footer email fallback hata, tab title clinic naam se)
+- ✅ 2 parity bug mile+fix: server GET /settings hardcoded tenant 1 tha; demo PUT /settings root-settings ko PUBLIC_TENANT se bandha tha (ab server jaisa tenant-1-specific)
+- Smoke: dono build PASS, server API 14/14 PASS (temp DB port 4023, PUBLIC_TENANT_ID=4), demo jsdom run-test 14/14 PASS (Anupama window + default SmileCraft regression). LS key v14→v15. Deploy nahi hua — parent karega. Doctor se confirm baki: prices, timings, photos, phone, email (research/47 list).

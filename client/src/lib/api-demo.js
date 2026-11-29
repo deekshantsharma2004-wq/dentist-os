@@ -7,8 +7,25 @@
 import dbSeed from './demoData.json';
 import { getSession } from './auth';
 
-const LS_KEY = 'dentos-demo-db-v14'; // bumped 2026-11-30: big-rounds (xrayImages table, dentist sharePercent, invoice dentistId, settings.whatsapp) — old browsers re-seed
-const PUBLIC_TENANT = 1; // the clinic that owns the public website
+const LS_KEY = 'dentos-demo-db-v15'; // bumped 2026-11-30: Anupama personalized tenant (id 4) added — old browsers re-seed
+// The clinic that owns the public website. Default tenant 1 (SmileCraft).
+// Personalized pitch demos: open the demo with ?clinic=<slug> (e.g.
+// ?clinic=anupama) — the public site then serves that tenant and the choice
+// sticks for the tab session. Server mode equivalent: PUBLIC_TENANT_ID env.
+const PUBLIC_TENANT = (() => {
+  try {
+    const slugs = { smilecraft: 1, citydent: 2, whitefield: 3, anupama: 4 };
+    const q = new URLSearchParams(window.location.search).get('clinic');
+    if (q) {
+      const id = slugs[String(q).toLowerCase()] || Number(q);
+      if (id) window.sessionStorage.setItem('dentos-public-tenant', String(id));
+    }
+    const saved = Number(window.sessionStorage.getItem('dentos-public-tenant'));
+    return saved || 1;
+  } catch {
+    return 1;
+  }
+})();
 
 function clone(o) {
   return JSON.parse(JSON.stringify(o));
@@ -443,7 +460,8 @@ function validateSettingsPatch(patch) {
     if (!Array.isArray(patch.services)) return { error: 'Services must be a list.' };
     patch.services = patch.services.slice(0, 40).map((s) => ({
       name: String(s?.name || '').slice(0, 120).trim(),
-      price: Math.max(0, Number(s?.price) || 0),
+      // Blank price = "Price on consultation" (null) — never invent a price.
+      price: (s?.price === null || s?.price === undefined || s?.price === '') ? null : Math.max(0, Number(s.price) || 0),
       desc: String(s?.desc || '').slice(0, 500),
       ...(s?.photo ? { photo: String(s.photo).slice(0, 500) } : {}),
       ...(s?.duration ? { duration: String(s.duration).slice(0, 60) } : {})
@@ -1695,8 +1713,9 @@ function routePut(path, body) {
       throw err(409, 'Settings were changed by someone else just now. Please reload and try again.');
     }
     body = { ...(body || {}), _version: Number(currentSettings._version || 0) + 1 };
-    if (String(t) === String(PUBLIC_TENANT)) {
-      // Tenant 1 owns the public website — update global settings
+    if (String(t) === '1') {
+      // Root db.settings belongs to tenant 1 specifically (mirrors server) —
+      // NOT to whichever tenant the public site currently serves.
       db.settings = { ...db.settings, ...(body || {}) };
     } else {
       const tn = db.tenants.find((x) => String(x.id) === String(t));

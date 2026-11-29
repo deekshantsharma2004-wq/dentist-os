@@ -2,8 +2,19 @@ import { useEffect } from 'react';
 
 // Manual per-page meta (no helmet dep). SPA note: crawlers that run JS see these;
 // static defaults live in index.html for non-JS crawlers.
-const SITE = 'SmileCraft Dental Clinic';
+let SITE = 'SmileCraft Dental Clinic';
 const BASE = 'https://deekshantsharma2004-wq.github.io/dentist-os/';
+
+// Personalized public sites (e.g. ?clinic=anupama demo): PublicLayout calls
+// this once settings load so tab/OG titles carry the right clinic name.
+export function setSiteName(name) {
+  if (!name || name === SITE) return;
+  const prev = SITE;
+  SITE = name;
+  if (typeof document !== 'undefined' && document.title.includes(prev)) {
+    document.title = document.title.split(prev).join(name);
+  }
+}
 
 function setMeta(selector, attr, value) {
   let el = document.head.querySelector(selector);

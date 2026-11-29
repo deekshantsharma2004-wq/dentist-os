@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { formatINR } from '../../lib/utils';
+import { formatServicePrice, hasPrice } from '../../lib/utils';
 import { Button, Card } from '../../components/ui';
 import { Reveal, SafeImg, asset } from '../../lib/motion';
 import { getServicePhoto } from '../../lib/servicePhotos';
@@ -44,7 +44,7 @@ export default function Services() {
         <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent px-6 pb-4 pt-12">
           <h1 className="text-2xl md:text-3xl font-bold text-white">Our Services</h1>
-          <p className="mt-1 text-sm text-white/85">Every treatment with its price shown upfront — no surprises.</p>
+          <p className="mt-1 text-sm text-white/85">{services.some((s) => !hasPrice(s.price)) ? 'Every treatment explained clearly — prices confirmed at consultation.' : 'Every treatment with its price shown upfront — no surprises.'}</p>
         </div>
       </Reveal>
 
@@ -75,7 +75,7 @@ export default function Services() {
                   />
                   <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">
-                    {formatINR(service.price)}
+                    {formatServicePrice(service.price)}
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col justify-between gap-3 p-4">

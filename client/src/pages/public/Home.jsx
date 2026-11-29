@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { formatINR } from '../../lib/utils';
+import { formatServicePrice } from '../../lib/utils';
 import { Button, Card, Avatar, StarRating } from '../../components/ui';
 import { Reveal, CountUp, SafeImg, asset } from '../../lib/motion';
 import { getServicePhoto } from '../../lib/servicePhotos';
@@ -54,7 +54,7 @@ export default function Home() {
   }, []);
 
   const heroTitle = settings?.heroTitle || 'Dental care, explained clearly before you book';
-  const heroSubtitle = settings?.heroSubtitle || 'Comprehensive, comfortable, and modern dental care tailored for your whole family in Bengaluru.';
+  const heroSubtitle = settings?.heroSubtitle || 'Comprehensive, comfortable, and modern dental care tailored for your whole family.';
   const services = settings?.services || [];
   const publishedReviews = reviews.filter((r) => r.status === 'published');
   const topReviews = publishedReviews.slice(0, 3);
@@ -104,7 +104,7 @@ export default function Home() {
           <Reveal className="space-y-4 text-center md:text-left">
             <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-1.5 text-xs font-semibold text-primary">
               <HeartPulse className="h-4 w-4" />
-              SmileCraft Dental Clinic • Bengaluru
+              {settings?.clinicName || 'SmileCraft Dental Clinic'}
               <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">DEMO</span>
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight md:text-5xl leading-tight">{heroTitle}</h1>
@@ -189,7 +189,7 @@ export default function Home() {
                       width="800" height="500"
                     />
                     <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
-                    <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">{formatINR(service.price)}</span>
+                    <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">{formatServicePrice(service.price)}</span>
                   </div>
                   <div className="flex flex-1 flex-col justify-between gap-3 p-4">
                     <div>
@@ -366,7 +366,7 @@ export default function Home() {
       <Reveal as="section" className="rounded-3xl bg-primary p-6 md:p-8 text-center text-primary-foreground space-y-3 shadow-lg">
         <h2 className="text-2xl md:text-3xl font-bold">Ready for a healthier smile?</h2>
         <p className="text-primary-foreground/90 max-w-xl mx-auto text-sm md:text-base">
-          Book your consultation today with our experienced Bengaluru dentists.
+          Book your consultation today with our experienced dentists.
         </p>
         <div>
           <Button size="lg" className="bg-background text-foreground hover:bg-background/90" onClick={() => navigate('/book?service=Consultation%20%26%20Check-up')}>

@@ -9,6 +9,7 @@ export default function Reviews() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showTestimonials, setShowTestimonials] = useState(true);
+  const [clinicName, setClinicName] = useState('SmileCraft Dental Clinic');
   const [openModal, setOpenModal] = useState(false);
 
   const [form, setForm] = useState({ name: '', phone: '', rating: 5, text: '' });
@@ -30,7 +31,10 @@ export default function Reviews() {
     loadReviews();
     // Owner can hide reviews in Admin → Website Mgr
     api.get('/settings')
-      .then((data) => { if (data && data.showTestimonials === false) setShowTestimonials(false); })
+      .then((data) => {
+        if (data && data.showTestimonials === false) setShowTestimonials(false);
+        if (data?.clinicName) setClinicName(data.clinicName);
+      })
       .catch(() => {});
   }, []);
 
@@ -83,7 +87,7 @@ export default function Reviews() {
         <div className="space-y-1">
           <h1 className="text-2xl md:text-3xl font-bold">Patient Reviews</h1>
           <p className="text-sm text-muted-foreground">
-            See what our patients say about their experience at SmileCraft Dental Clinic.
+            See what our patients say about their experience at {clinicName}.
           </p>
         </div>
         <Button onClick={() => setOpenModal(true)}>Leave a Review</Button>

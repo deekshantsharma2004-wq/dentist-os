@@ -154,7 +154,7 @@ export default function Settings() {
   const handleAddService = () => {
     setSettings((prev) => ({
       ...prev,
-      services: [...(prev.services || []), { name: '', price: 0, desc: '', photo: '' }]
+      services: [...(prev.services || []), { name: '', price: '', desc: '', photo: '' }]
     }));
   };
 
@@ -644,9 +644,9 @@ export default function Settings() {
                   <div className="w-32">
                     <Input
                       type="number"
-                      value={svc.price}
+                      value={svc.price ?? ''}
                       onChange={(e) => handleServiceChange(idx, 'price', e.target.value)}
-                      placeholder="Price (₹)"
+                      placeholder="Price (₹) — blank = on consultation"
                     />
                   </div>
                   <div className="flex-[2] min-w-[220px]">

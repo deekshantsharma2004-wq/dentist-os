@@ -174,6 +174,17 @@
    "days": "Mon – Sat",
    "email": "vikram@citydent.com",
    "phone": "9845000022"
+  },
+  {
+   "id": 6,
+   "name": "Dr. Anupama Soni",
+   "specialty": "Endodontics & Cosmetic Dentistry",
+   "rating": null,
+   "days": "Mon – Sat",
+   "bio": "BDS, MDS (Conservative Dentistry & Endodontics) — MDS Gold Medalist. 20+ years of practice in Jaipur, covering root canal treatment, smile designing and facial aesthetics (Botox, fillers, PRP, thread lifts). Mrs India 2018 and Mrs Asia International 2018-19; runs the Spread Smile Foundation for community dental camps.",
+   "image": null,
+   "tenantId": 4,
+   "sharePercent": 0
   }
  ],
  "patients": [
@@ -1389,6 +1400,172 @@
      "reviews": 6
     }
    }
+  },
+  {
+   "id": 4,
+   "slug": "anupama",
+   "name": "Dr Anupama's Dental & Facial Aesthetics",
+   "location": "Vaishali Nagar, Jaipur",
+   "plan": "Trial",
+   "mrr": 0,
+   "status": "Trial",
+   "since": "2026-11-30",
+   "renewal": "2026-12-30",
+   "brandColor": "330 60% 42%",
+   "settings": {
+    "clinicName": "Dr Anupama's Dental & Facial Aesthetics",
+    "tagline": "Dental care and facial aesthetics in Vaishali Nagar, Jaipur",
+    "heroTitle": "Your smile and skin, planned by the doctor herself",
+    "heroSubtitle": "Dental and facial aesthetics care by Dr. Anupama Soni (MDS Gold Medalist) at Vaishali Nagar, Jaipur. Treatment explained clearly before you decide.",
+    "address": "D-145, Opp. INOX, Behind Power House, Amrapali Marg, Vaishali Nagar, Jaipur 302021",
+    "phone": "+91 79763 46051",
+    "email": "",
+    "hours": "09:00 - 18:00",
+    "daysOpen": "Mon – Sat",
+    "services": [
+     {
+      "name": "Consultation & Check-up",
+      "price": null,
+      "desc": "Complete oral check-up with Dr. Anupama Soni, with a clear treatment plan explained before you decide.",
+      "photo": "assets/demo/checkup.jpg"
+     },
+     {
+      "name": "Root Canal Treatment",
+      "price": null,
+      "desc": "Root canal treatment by an endodontist (MDS, Conservative Dentistry & Endodontics). Single or multiple visits as the tooth needs.",
+      "photo": "assets/demo/services/root-canal.jpg"
+     },
+     {
+      "name": "Smile Designing",
+      "price": null,
+      "desc": "Smile design planned around your face and bite — shape, shade and proportion discussed with you first."
+     },
+     {
+      "name": "Veneers",
+      "price": null,
+      "desc": "Tooth-coloured veneers for chipped, stained or uneven front teeth. Suitability checked at consultation."
+     },
+     {
+      "name": "Teeth Whitening",
+      "price": null,
+      "desc": "In-clinic teeth whitening. Expected shade change depends on your teeth — explained at consultation.",
+      "photo": "assets/demo/services/whitening.jpg"
+     },
+     {
+      "name": "Clear Aligners",
+      "price": null,
+      "desc": "Clear aligner therapy to straighten teeth discreetly. Case suitability and duration confirmed after examination."
+     },
+     {
+      "name": "Cleanings & Polishing",
+      "price": null,
+      "desc": "Routine scaling and polishing for healthy gums.",
+      "photo": "assets/demo/services/cleaning.jpg"
+     },
+     {
+      "name": "Fillings",
+      "price": null,
+      "desc": "Tooth-coloured composite fillings for cavities.",
+      "photo": "assets/demo/services/filling.jpg"
+     },
+     {
+      "name": "Botox",
+      "price": null,
+      "desc": "Botulinum toxin injections for facial lines, given by the doctor after a facial assessment."
+     },
+     {
+      "name": "Dermal Fillers",
+      "price": null,
+      "desc": "Hyaluronic-acid fillers for volume and contour, planned after a facial assessment."
+     },
+     {
+      "name": "Thread Lift",
+      "price": null,
+      "desc": "Thread lift procedure for facial lift and contour. Suitability assessed at consultation."
+     },
+     {
+      "name": "PRP Therapy",
+      "price": null,
+      "desc": "Platelet-rich plasma therapy for skin rejuvenation, prepared from your own blood sample."
+     },
+     {
+      "name": "HydraFacial",
+      "price": null,
+      "desc": "HydraFacial skin treatment for cleansing, hydration and glow. Course planned as per skin type."
+     },
+     {
+      "name": "Skin Brightening",
+      "price": null,
+      "desc": "Skin brightening treatments planned after skin assessment. Results vary by skin type and course."
+     },
+     {
+      "name": "Mesotherapy",
+      "price": null,
+      "desc": "Mesotherapy micro-injections for skin hydration and texture, planned after assessment."
+     },
+     {
+      "name": "Laser Treatments",
+      "price": null,
+      "desc": "Laser treatments for skin concerns, selected after assessment of your skin type."
+     },
+     {
+      "name": "Permanent Makeup",
+      "price": null,
+      "desc": "Permanent makeup (micropigmentation) for brows and lips, with shade discussed before the procedure."
+     }
+    ],
+    "goals": {
+     "revenue": 0,
+     "newPatients": 0,
+     "treatments": 0,
+     "reviews": 0
+    },
+    "monthly": {
+     "revenue": 0,
+     "newPatients": 0,
+     "treatments": 0,
+     "reviews": 0
+    },
+    "timings": {
+     "openTime": "09:00",
+     "closeTime": "18:00",
+     "slotMinutes": 45,
+     "lunchStart": "13:00",
+     "lunchEnd": "14:00",
+     "closedWeekdays": [
+      0
+     ]
+    },
+    "offersText": "",
+    "showOfferBanner": false,
+    "showGallery": true,
+    "showWhyChoose": true,
+    "showFaq": true,
+    "showStats": true,
+    "faqs": [
+     {
+      "q": "How do I book an appointment?",
+      "a": "Tap Book Now, choose a treatment, pick a date and time slot, and confirm. The clinic will confirm your appointment on call or WhatsApp."
+     },
+     {
+      "q": "What will my treatment cost?",
+      "a": "Prices are confirmed at consultation, after the doctor examines you. You get a clear estimate before any treatment begins — you approve it first."
+     },
+     {
+      "q": "Who will treat me?",
+      "a": "Dr. Anupama Soni — BDS, MDS (Conservative Dentistry & Endodontics), MDS Gold Medalist, with 20+ years of practice in Jaipur."
+     },
+     {
+      "q": "Do you treat both dental and skin concerns?",
+      "a": "Yes. The clinic offers dental treatments (root canal, smile designing, aligners and more) and facial aesthetics (Botox, fillers, PRP, HydraFacial and more). Suitability is assessed at consultation."
+     },
+     {
+      "q": "Is this the clinic's official website?",
+      "a": "This is a preview website prepared for Dr Anupama's Dental & Facial Aesthetics to show how online booking and clinic information will look. Photos marked DEMO are stock photos — the clinic's own photos will replace them."
+     }
+    ],
+    "whatsapp": "+91 79763 46051"
+   }
   }
  ],
  "staff": [
@@ -1444,6 +1621,15 @@
    "email": "agency@dentos.app",
    "password": "agency123",
    "role": "super",
+   "mustChangePassword": true
+  },
+  {
+   "id": 7,
+   "tenantId": 4,
+   "name": "Dr. Anupama Soni",
+   "email": "admin@dranupamasoni.in",
+   "password": "admin123",
+   "role": "admin",
    "mustChangePassword": true
   }
  ],

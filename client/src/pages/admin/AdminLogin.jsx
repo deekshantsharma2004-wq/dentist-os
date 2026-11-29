@@ -14,7 +14,8 @@ const DEMO_LOGINS = !IS_DEMO ? [] : [
   { label: 'SmileCraft — Receptionist', email: 'front@smilecraft.com', password: 'front123' },
   { label: 'SmileCraft — Dentist', email: 'dr.rao@smilecraft.com', password: 'dentist123' },
   { label: 'CityDent — Clinic Admin', email: 'admin@citydent.com', password: 'admin123' },
-  { label: 'WhiteField — Clinic Admin', email: 'admin@whitefield.com', password: 'admin123' }
+  { label: 'WhiteField — Clinic Admin', email: 'admin@whitefield.com', password: 'admin123' },
+  { label: 'Anupama (Jaipur) — Clinic Admin', email: 'admin@dranupamasoni.in', password: 'admin123' }
 ];
 
 export default function AdminLogin() {

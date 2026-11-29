@@ -2,6 +2,15 @@ export function formatINR(n) {
   return '₹' + Number(n || 0).toLocaleString('en-IN');
 }
 
+// A service with no price set (null/blank) shows "Price on consultation" —
+// the system never invents a price for a clinic.
+export function hasPrice(price) {
+  return price !== null && price !== undefined && price !== '';
+}
+export function formatServicePrice(price) {
+  return hasPrice(price) ? formatINR(price) : 'Price on consultation';
+}
+
 export function formatDate(d) {
   if (!d) return '';
   const date = new Date(String(d).length === 10 ? d + 'T00:00:00' : d);

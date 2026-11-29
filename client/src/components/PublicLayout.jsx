@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone, MessageCircle } from 'lucide-react';
 import { api } from '../lib/api';
+import { setSiteName } from '../lib/seo';
 import { OfflineBanner } from './ui';
 
 // Patient-facing nav only — conversion first. Staff Login / Patient Portal /
@@ -26,7 +27,7 @@ export default function PublicLayout() {
   useEffect(() => {
     let isMounted = true;
     api.get('/settings')
-      .then((data) => { if (isMounted && data) setSiteSettings(data); })
+      .then((data) => { if (isMounted && data) { setSiteSettings(data); setSiteName(data.clinicName); } })
       .catch(() => {});
     return () => { isMounted = false; };
   }, []);
@@ -45,7 +46,9 @@ export default function PublicLayout() {
   const waDigits = String(siteSettings?.whatsapp || clinicPhone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
   const waHref = waDigits.length >= 12 ? `https://wa.me/${waDigits}?text=${encodeURIComponent('Hello, I want to book a dental appointment.')}` : null;
   const clinicAddress = siteSettings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
-  const clinicEmail = siteSettings?.email || 'contact@smilecraftdental.com';
+  // No fallback email: a clinic without a set email shows no email link
+  // (never another clinic's address). While settings load, keep it empty too.
+  const clinicEmail = siteSettings?.email || '';
   const clinicHours = `${siteSettings?.hours || '09:00 - 18:00'}, ${siteSettings?.daysOpen || 'Mon – Sat'}`;
   const visibleNav = nav.filter((n) => {
     if (!siteSettings) return true;
@@ -180,9 +183,11 @@ export default function PublicLayout() {
                 <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
               </a>
             )}
-            <a href={`mailto:${clinicEmail}`} className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
-              <Mail className="h-4 w-4" /> {clinicEmail}
-            </a>
+            {clinicEmail && (
+              <a href={`mailto:${clinicEmail}`} className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
+                <Mail className="h-4 w-4" /> {clinicEmail}
+              </a>
+            )}
             <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" /> {clinicHours}
             </p>

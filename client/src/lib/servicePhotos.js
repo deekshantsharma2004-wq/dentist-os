@@ -27,6 +27,10 @@ export const SERVICE_PHOTOS = {
     src: 'assets/demo/services/invisalign.jpg',
     alt: 'Patient holding a clear aligner before wearing it (demo stock photo)'
   },
+  'Clear Aligners': {
+    src: 'assets/demo/services/invisalign.jpg',
+    alt: 'Patient holding a clear aligner before wearing it (demo stock photo)'
+  },
   'Teeth Whitening': {
     src: 'assets/demo/services/whitening.jpg',
     alt: 'Smiling patient showing bright white teeth after whitening (demo stock photo)'

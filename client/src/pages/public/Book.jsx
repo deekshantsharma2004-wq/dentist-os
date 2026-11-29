@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
-import { formatDate, formatINR, todayISO, next7Days } from '../../lib/utils';
+import { formatDate, formatINR, formatServicePrice, hasPrice, todayISO, next7Days } from '../../lib/utils';
 import { Button, Card, Avatar, Input, Textarea, Badge, LoadingSkeleton } from '../../components/ui';
 import { CheckCircle2, Calendar, Clock, User, UserCheck, Stethoscope, ChevronRight, ChevronLeft } from 'lucide-react';
 import { getServicePhoto } from '../../lib/servicePhotos';
@@ -24,6 +24,7 @@ export default function Book() {
 
   const [step, setStep] = useState(1);
   const [services, setServices] = useState([]);
+  const [clinicName, setClinicName] = useState('SmileCraft Dental Clinic');
   const [dentists, setDentists] = useState([]);
   const [slots, setSlots] = useState([]);
 
@@ -53,6 +54,7 @@ export default function Book() {
       api.get('/dentists').catch(() => [])
     ]).then(([settingsData, dentistsData]) => {
       if (!isMounted) return;
+      if (settingsData?.clinicName) setClinicName(settingsData.clinicName);
       if (settingsData?.services) {
         setServices(settingsData.services);
         // Check for ?service= param
@@ -262,7 +264,7 @@ export default function Book() {
       <div className="text-center space-y-2">
         <h1 className="text-2xl md:text-3xl font-bold">Book an Appointment</h1>
         <p className="text-sm text-muted-foreground">
-          Follow the simple steps below to schedule your visit with SmileCraft.
+          Follow the simple steps below to schedule your visit with {clinicName}.
         </p>
       </div>
 
@@ -355,7 +357,7 @@ export default function Book() {
                     <div className="p-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="font-bold text-base leading-snug">{srv.name}</h3>
-                        <span className="font-semibold text-sm text-primary shrink-0">{formatINR(srv.price)}</span>
+                        <span className="font-semibold text-sm text-primary shrink-0">{formatServicePrice(srv.price)}</span>
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground line-clamp-2">{srv.desc}</p>
                       {srv.duration && (
@@ -374,7 +376,9 @@ export default function Book() {
                   {selectedServices.length} service{selectedServices.length > 1 ? 's' : ''} selected
                 </span>
                 <span className="font-bold">
-                  Estimated total: {formatINR(selectedServices.reduce((sum, x) => sum + x.price, 0))}
+                  {selectedServices.some((x) => !hasPrice(x.price))
+                    ? 'Price confirmed at consultation'
+                    : `Estimated total: ${formatINR(selectedServices.reduce((sum, x) => sum + Number(x.price || 0), 0))}`}
                 </span>
               </div>
             )}
@@ -601,10 +605,12 @@ export default function Book() {
                 <span className="text-muted-foreground">Services</span>
                 <div className="mt-1 space-y-1 text-right">
                   {selectedServices.map((srv, i) => (
-                    <p key={i} className="font-semibold">{srv.name} ({formatINR(srv.price)})</p>
+                    <p key={i} className="font-semibold">{srv.name} ({formatServicePrice(srv.price)})</p>
                   ))}
                   <p className="font-bold text-primary">
-                    Total: {formatINR(selectedServices.reduce((sum, x) => sum + x.price, 0))}
+                    {selectedServices.some((x) => !hasPrice(x.price))
+                      ? 'Total: confirmed at consultation'
+                      : `Total: ${formatINR(selectedServices.reduce((sum, x) => sum + Number(x.price || 0), 0))}`}
                   </p>
                 </div>
               </div>
@@ -653,7 +659,7 @@ export default function Book() {
                 onChange={(e) => { setConsentGiven(e.target.checked); setStepError(''); }}
               />
               <span>
-                I agree to SmileCraft Dental Clinic collecting and using my details
+                I agree to {clinicName} collecting and using my details
                 to schedule this appointment and send service-related updates. I
                 have read the <Link to="/privacy" className="font-medium underline">privacy notice</Link>.
               </span>
