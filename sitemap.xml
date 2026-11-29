@@ -7,4 +7,6 @@
   <url><loc>https://deekshantsharma2004-wq.github.io/dentist-os/#/team</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://deekshantsharma2004-wq.github.io/dentist-os/#/reviews</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://deekshantsharma2004-wq.github.io/dentist-os/#/contact</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://deekshantsharma2004-wq.github.io/dentist-os/#/blog</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <!-- Published article URLs are added here at go-live (demo articles are drafts until admin publishes) -->
 </urlset>
