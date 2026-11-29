@@ -21,12 +21,14 @@ const groups = [
       { to: '/admin/lab-tracker', label: 'Lab Tracker', roles: ['admin', 'dentist', 'front'] },
       { to: '/admin/prescriptions', label: 'Prescriptions', roles: ['admin', 'dentist'] },
       { to: '/admin/clinical-notes', label: 'Clinical Notes', roles: ['admin', 'dentist'] },
-      { to: '/admin/consents', label: 'Consent & Estimates', roles: ['admin', 'dentist', 'front'] }
+      { to: '/admin/consents', label: 'Consent & Estimates', roles: ['admin', 'dentist', 'front'] },
+      { to: '/admin/xray-vault', label: 'X-Ray Vault', roles: ['admin', 'dentist', 'front'] }
     ]
   },
   { label: 'FINANCIAL', items: [
       { to: '/admin/invoices', label: 'Invoices', roles: ['admin', 'front'] },
-      { to: '/admin/expenses', label: 'Expenses & Payables', roles: ['admin'] }
+      { to: '/admin/expenses', label: 'Expenses & Payables', roles: ['admin'] },
+      { to: '/admin/payouts', label: 'Consultant Payouts', roles: ['admin', 'super'] }
     ] },
   {
     label: 'MARKETING',

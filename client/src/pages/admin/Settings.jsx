@@ -30,6 +30,7 @@ export default function Settings() {
     heroSubtitle: '',
     address: '',
     phone: '',
+    whatsapp: '',
     email: '',
     hours: '',
     daysOpen: '',
@@ -71,6 +72,7 @@ export default function Settings() {
             heroSubtitle: data.heroSubtitle || '',
             address: data.address || '',
             phone: data.phone || '',
+            whatsapp: data.whatsapp || '',
             email: data.email || '',
             hours: data.hours || '',
             daysOpen: data.daysOpen || '',
@@ -271,6 +273,17 @@ export default function Settings() {
               <Input
                 value={settings.phone}
                 onChange={(e) => setSettings({ ...settings, phone: e.target.value })}
+                placeholder="+91 98765 43210"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                WhatsApp Number (website ka WhatsApp button — khali ho to Phone Number use hoga)
+              </label>
+              <Input
+                value={settings.whatsapp}
+                onChange={(e) => setSettings({ ...settings, whatsapp: e.target.value })}
                 placeholder="+91 98765 43210"
               />
             </div>

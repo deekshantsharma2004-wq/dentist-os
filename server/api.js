@@ -73,7 +73,7 @@ const TABLES = [
   'whatsappChats', 'qrCodes', 'legalRequests', 'securityIncidents',
   'labCases', 'prescriptions', 'clinicalNotes', 'consents', 'estimates',
   'expenses', 'waitlist', 'waitlistOffers', 'intakeSubmissions', 'missedCalls', 'paymentLinks',
-  'blogPosts', 'auditLogs'
+  'blogPosts', 'auditLogs', 'xrayImages'
 ];
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old db.json
@@ -112,7 +112,10 @@ const TABLE_ACCESS = {
   missedCalls:       { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
   paymentLinks:      { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
   blogPosts:         { read: ['admin', 'dentist'], write: ['admin'], del: ['admin'] },
-  auditLogs:         { read: ['admin'], write: [], del: [] }
+  auditLogs:         { read: ['admin'], write: [], del: [] },
+  // X-ray vault: clinical images. Front desk may upload/view (scanning at
+  // reception), only admin may delete — and delete is soft (clinical record).
+  xrayImages:        { read: ['admin', 'dentist', 'front'], write: ['admin', 'dentist', 'front'], del: ['admin'] }
 };
 function roleAllowed(table, action, role) {
   if (role === 'super') return true;
@@ -126,7 +129,7 @@ function roleGateError(table, action, role) {
 
 // Soft-delete: key clinical/financial/operational records are marked deleted
 // (deletedAt/deletedBy) instead of being erased; lists hide them by default.
-const SOFT_DELETE_TABLES = new Set(['patients', 'appointments', 'invoices', 'prescriptions', 'consents', 'estimates', 'treatmentPlans', 'clinicalNotes', 'expenses', 'leads']);
+const SOFT_DELETE_TABLES = new Set(['patients', 'appointments', 'invoices', 'prescriptions', 'consents', 'estimates', 'treatmentPlans', 'clinicalNotes', 'expenses', 'leads', 'xrayImages']);
 const isDeleted = (x) => !!(x && x.deletedAt);
 
 // Audit trail: who changed what (audit F4). Capped so the JSON DB stays lean.
@@ -405,6 +408,79 @@ function getAudit(t) {
       published: S(db.reviews).filter((r) => r.status === 'published').length,
       pending: S(db.reviews).filter((r) => r.status === 'pending').length
     }
+  };
+}
+
+// ---- X-ray vault validation (big-rounds 2026-11-30) ----
+// Storage only — the system NEVER reads/diagnoses an image. Diagnosis is the
+// dentist's job; no AI claim anywhere near this table.
+const XRAY_DATA_RE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
+const XRAY_MAX_CHARS = 2800000; // ~2.1 MB binary — JSON DB + demo localStorage stay sane
+function xrayGuardError(body, tenantId, existing) {
+  const merged = { ...(existing || {}), ...(body || {}) };
+  if (!merged.patientId) return { status: 400, error: 'patientId is required — X-rays are stored per patient.' };
+  const patient = sc(db.patients, tenantId).find((p) => String(p.id) === String(merged.patientId) && !isDeleted(p));
+  if (!patient) return { status: 404, error: 'Patient not found.' };
+  const hasData = typeof merged.imageData === 'string' && merged.imageData.length > 0;
+  const hasUrl = typeof merged.imageUrl === 'string' && /^https?:\/\//i.test(merged.imageUrl);
+  if (!hasData && !hasUrl) return { status: 400, error: 'Upload an image file or give an image URL.' };
+  if (hasData) {
+    if (!XRAY_DATA_RE.test(merged.imageData)) return { status: 400, error: 'Only PNG/JPG/WebP images are allowed.' };
+    if (merged.imageData.length > XRAY_MAX_CHARS) return { status: 400, error: 'Image is too large. Please upload a smaller photo (under ~2 MB).' };
+  }
+  if (merged.date !== undefined && merged.date !== '' && !isIsoDate(merged.date)) {
+    return { status: 400, error: 'Invalid date. Use YYYY-MM-DD.' };
+  }
+  return null;
+}
+
+// Consultant share % on a dentist record: admin-set, 0–100, null = not set.
+function shareGuardError(body) {
+  if (body.sharePercent === undefined || body.sharePercent === null || body.sharePercent === '') return null;
+  const n = Number(body.sharePercent);
+  if (!Number.isFinite(n) || n < 0 || n > 100) return { status: 400, error: 'Share % must be between 0 and 100.' };
+  return null;
+}
+
+// ---- Consultant payouts (big-rounds 2026-11-30) ----
+// Per-dentist monthly summary from real records: appointments done, PAID
+// invoices attributed via invoice.dentistId, payout = collected × share%.
+// Invoices without a dentistId are reported as unattributed — never silently
+// assigned. This is a calculation report only; the clinic pays outside.
+function getPayouts(t, month) {
+  const S = (arr) => sc(arr, t);
+  const m = /^\d{4}-\d{2}$/.test(String(month || '')) ? String(month) : istToday().slice(0, 7);
+  const inMonth = (d) => String(d || '').startsWith(m);
+  const statusOf = (a) => String(a.status || '').toLowerCase();
+  const appts = S(db.appointments).filter((a) => inMonth(a.date) && !isDeleted(a));
+  const paid = S(db.invoices).filter((i) => statusOf(i) === 'paid' && inMonth(i.date) && !isDeleted(i));
+  const rows = S(db.dentists).map((d) => {
+    const mine = appts.filter((a) => String(a.dentistId) === String(d.id));
+    const myPaid = paid.filter((i) => String(i.dentistId) === String(d.id));
+    const collected = myPaid.reduce((s, i) => s + (Number(i.totalAmount ?? i.amount) || 0), 0);
+    const share = (d.sharePercent === undefined || d.sharePercent === null || d.sharePercent === '') ? null : Number(d.sharePercent);
+    return {
+      dentistId: d.id,
+      dentistName: d.name,
+      specialty: d.specialty || '',
+      appointments: mine.filter((a) => !INACTIVE_APPT.has(statusOf(a))).length,
+      completed: mine.filter((a) => statusOf(a) === 'completed').length,
+      paidInvoices: myPaid.length,
+      collected,
+      sharePercent: share,
+      payout: share === null ? null : Math.round(collected * share / 100)
+    };
+  });
+  const unattributed = paid.filter((i) => !i.dentistId || !S(db.dentists).some((d) => String(d.id) === String(i.dentistId)));
+  return {
+    month: m,
+    rows,
+    unattributed: {
+      paidInvoices: unattributed.length,
+      collected: unattributed.reduce((s, i) => s + (Number(i.totalAmount ?? i.amount) || 0), 0)
+    },
+    totalCollected: paid.reduce((s, i) => s + (Number(i.totalAmount ?? i.amount) || 0), 0),
+    totalPayout: rows.reduce((s, r) => s + (r.payout || 0), 0)
   };
 }
 
@@ -1668,8 +1744,31 @@ TABLES.forEach((t) => {
     if (t === 'staff') return res.json(sc(db.staff, tid(req)).map(stripSecrets));
     if (t === 'tenants') return res.json(db.tenants.map(safeTenant));
     const includeDeleted = req.query.includeDeleted === '1' && ['admin', 'super'].includes(s.staff.role);
-    const rows = sc(db[t], tid(req), includeDeleted);
+    let rows = sc(db[t], tid(req), includeDeleted);
+    if (t === 'xrayImages' && req.query.patientId) {
+      rows = rows.filter((x) => String(x.patientId) === String(req.query.patientId));
+    }
     res.json(t === 'auditLogs' ? rows.slice(-300).reverse() : rows);
+  });
+
+  // Single-record GET (parity with demo api-demo.js parts.length===2;
+  // Patient Profile page needs /patients/:id — big-rounds 2026-11-30).
+  // NOTE: /blogPosts/:slug is registered earlier and still wins for blogPosts.
+  router.get('/' + t + '/:id', (req, res) => {
+    const s = staff(req);
+    if (!s) return res.status(401).json({ error: 'Please sign in.' });
+    if (SUPER_TABLES.has(t) && s.staff.role !== 'super') {
+      return res.status(403).json({ error: 'Agency owner access only.' });
+    }
+    if (COMPLIANCE_TABLES.has(t) && !['admin', 'super'].includes(s.staff.role)) {
+      return res.status(403).json({ error: 'Clinic administrator access only.' });
+    }
+    const rg = roleGateError(t, 'read', s.staff.role);
+    if (rg) return res.status(rg.status).json({ error: rg.error });
+    const includeDeleted = req.query.includeDeleted === '1' && ['admin', 'super'].includes(s.staff.role);
+    const item = sc(db[t], tid(req), includeDeleted).find((x) => String(x.id) === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Not found' });
+    res.json(t === 'staff' ? stripSecrets(item) : item);
   });
 
   router.post('/' + t, (req, res) => {
@@ -1688,7 +1787,9 @@ TABLES.forEach((t) => {
     if (rgPost) return res.status(rgPost.status).json({ error: rgPost.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
-    const sgErr = statusGuardError(t, null, body, s.staff.role) || moneyGuardError(t, body);
+    const sgErr = statusGuardError(t, null, body, s.staff.role) || moneyGuardError(t, body)
+      || (t === 'xrayImages' ? xrayGuardError(body, tid(req), null) : null)
+      || (t === 'dentists' ? shareGuardError(body) : null);
     if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
     if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations') {
@@ -1761,7 +1862,9 @@ TABLES.forEach((t) => {
     if (rgPut) return res.status(rgPut.status).json({ error: rgPut.error });
     let body = sanitizeBody(req.body, { allowTenantId: s.staff.role === 'super' });
     if (t === 'staff') body = prepareStaffBody(body);
-    const sgErr = statusGuardError(t, arr[i], body, s.staff.role) || moneyGuardError(t, body);
+    const sgErr = statusGuardError(t, arr[i], body, s.staff.role) || moneyGuardError(t, body)
+      || (t === 'xrayImages' ? xrayGuardError(body, tid(req), arr[i]) : null)
+      || (t === 'dentists' ? shareGuardError(body) : null);
     if (sgErr) return res.status(sgErr.status).json({ error: sgErr.error });
     if (t === 'socialPosts') normalizeSocialStatus(body);
     if (t === 'automations' && bot.isBannedRule({ ...arr[i], ...body })) {
@@ -2023,6 +2126,14 @@ router.get('/audit', (req, res) => {
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
   if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
   res.json(getAudit(tid(req)));
+});
+
+// ---- Consultant payouts (per-dentist monthly collection × share%) ----
+router.get('/payouts', (req, res) => {
+  const s = staff(req);
+  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  if (!['admin', 'super'].includes(s.staff.role)) return res.status(403).json({ error: 'Clinic administrator access only.' });
+  res.json(getPayouts(tid(req), req.query.month));
 });
 
 // ---- Tooth chart ----

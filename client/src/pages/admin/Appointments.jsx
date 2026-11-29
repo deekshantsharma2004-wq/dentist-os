@@ -17,6 +17,8 @@ import {
   ErrorState,
   useToast,
   ConfirmModal,
+  usePagination,
+  Pagination,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { Plus, Calendar, Trash2 } from 'lucide-react';
@@ -170,6 +172,8 @@ export default function Appointments() {
   }, {});
 
   const sortedDates = Object.keys(groupedByDate).sort((a, b) => b.localeCompare(a));
+  // Paginate by date groups (5 dates per page) so long histories stay light.
+  const pg = usePagination(sortedDates, 5);
 
   if (loading) {
     return <div className="text-muted-foreground p-6">Loading…</div>;
@@ -197,7 +201,7 @@ export default function Appointments() {
         </Card>
       ) : (
         <div className="space-y-6">
-          {sortedDates.map((dateStr) => {
+          {pg.pageItems.map((dateStr) => {
             const groupAppts = groupedByDate[dateStr].sort((a, b) =>
               (a.time || '').localeCompare(b.time || '')
             );
@@ -276,6 +280,7 @@ export default function Appointments() {
               </Card>
             );
           })}
+          <Pagination {...pg} />
         </div>
       )}
 

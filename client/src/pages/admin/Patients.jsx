@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import {
   Button,
@@ -16,6 +17,8 @@ import {
   ErrorState,
   useToast,
   ConfirmModal,
+  usePagination,
+  Pagination,
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
 import { Plus, Search, Pencil, Trash2 } from 'lucide-react';
@@ -149,6 +152,9 @@ export default function Patients() {
     return matchesSearch && matchesStatus;
   });
 
+  const pg = usePagination(filteredPatients, 10);
+  useEffect(() => { pg.setPage(1); }, [search, statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (loading) {
     return <div className="p-6"><LoadingSkeleton rows={4} /></div>;
   }
@@ -226,16 +232,16 @@ export default function Patients() {
                 </tr>
               </thead>
               <tbody>
-                {filteredPatients.map((p) => (
+                {pg.pageItems.map((p) => (
                   <tr key={p.id} className="border-b last:border-0 hover:bg-muted/50">
                     <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
+                      <Link to={`/admin/patients/${p.id}`} className="flex items-center gap-3" title="Poori profile kholo">
                         <Avatar name={p.name} />
                         <div>
-                          <div className="font-semibold text-foreground">{p.name}{p.allergies && <Badge variant="destructive" className="ml-2">Allergy</Badge>}</div>
+                          <div className="font-semibold text-foreground hover:text-primary hover:underline">{p.name}{p.allergies && <Badge variant="destructive" className="ml-2">Allergy</Badge>}</div>
                           {p.email && <div className="text-xs text-muted-foreground">{p.email}</div>}
                         </div>
-                      </div>
+                      </Link>
                     </td>
                     <td className="py-3 px-4">{p.phone}</td>
                     <td className="py-3 px-4">{p.age ?? '—'}</td>
@@ -268,6 +274,7 @@ export default function Patients() {
                 ))}
               </tbody>
             </table>
+            <div className="px-4 pb-4"><Pagination {...pg} /></div>
           </div>
         )}
       </Card>

@@ -137,9 +137,11 @@ export default function Book() {
       setStepError('Please enter your full name.');
       return;
     }
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length !== 10) {
-      setStepError('Please enter a valid 10-digit phone number.');
+    // +91 normalize (big-rounds 2026-11-30): "+91 98765 43210" bhi chalega —
+    // aakhri 10 digit liye jate hain, server bhi wahi karta hai.
+    const digits = phone.replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(digits)) {
+      setStepError('Please enter a valid 10-digit Indian mobile number.');
       return;
     }
     if (!consentGiven) {
@@ -154,7 +156,7 @@ export default function Book() {
         date: selectedDate,
         time: selectedTime,
         name: name.trim(),
-        phone: phone.trim(),
+        phone: digits,
         email: email.trim() || undefined,
         notes: notes.trim() || undefined,
         consentGiven,

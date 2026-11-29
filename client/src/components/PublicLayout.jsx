@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
-import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone } from 'lucide-react';
+import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone, MessageCircle } from 'lucide-react';
 import { api } from '../lib/api';
 import { OfflineBanner } from './ui';
 
@@ -39,6 +39,11 @@ export default function PublicLayout() {
   const clinicName = siteSettings?.clinicName || 'SmileCraft Dental Clinic';
   const clinicPhone = siteSettings?.phone || '+91 98765 43210';
   const clinicTelHref = 'tel:+' + String(clinicPhone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
+  // WhatsApp CTA (big-rounds 2026-11-30): wa.me link from the clinic's own
+  // number in Settings (whatsapp field, else phone). Just a link — the system
+  // sends nothing; the patient opens their own WhatsApp.
+  const waDigits = String(siteSettings?.whatsapp || clinicPhone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
+  const waHref = waDigits.length >= 12 ? `https://wa.me/${waDigits}?text=${encodeURIComponent('Hello, I want to book a dental appointment.')}` : null;
   const clinicAddress = siteSettings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
   const clinicEmail = siteSettings?.email || 'contact@smilecraftdental.com';
   const clinicHours = `${siteSettings?.hours || '09:00 - 18:00'}, ${siteSettings?.daysOpen || 'Mon – Sat'}`;
@@ -136,8 +141,18 @@ export default function PublicLayout() {
               href={clinicTelHref}
               className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-lg border border-input text-sm font-semibold"
             >
-              <Phone className="h-4 w-4 text-primary" /> Call Clinic
+              <Phone className="h-4 w-4 text-primary" /> Call
             </a>
+            {waHref && (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noreferrer"
+                className="flex min-h-[52px] flex-1 items-center justify-center gap-2 rounded-lg border border-input text-sm font-semibold"
+              >
+                <MessageCircle className="h-4 w-4 text-primary" /> WhatsApp
+              </a>
+            )}
             <Link
               to="/book"
               className="flex min-h-[52px] flex-[1.4] items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
@@ -160,6 +175,11 @@ export default function PublicLayout() {
             <a href={clinicTelHref} className="mt-1 flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
               <Phone className="h-4 w-4" /> {clinicPhone}
             </a>
+            {waHref && (
+              <a href={waHref} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
+                <MessageCircle className="h-4 w-4" /> Chat on WhatsApp
+              </a>
+            )}
             <a href={`mailto:${clinicEmail}`} className="flex min-h-[44px] items-center gap-2 text-sm text-muted-foreground">
               <Mail className="h-4 w-4" /> {clinicEmail}
             </a>

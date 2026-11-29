@@ -1,10 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import PublicLayout from './components/PublicLayout.jsx';
 import AdminLayout from './components/AdminLayout.jsx';
 import AdminLogin from './pages/admin/AdminLogin.jsx';
 import { getSession } from './lib/auth';
 import { Navigate } from 'react-router-dom';
+import { LoadingSkeleton } from './components/ui';
 import Home from './pages/public/Home.jsx';
 import Services from './pages/public/Services.jsx';
 import Team from './pages/public/Team.jsx';
@@ -14,42 +15,47 @@ import Book from './pages/public/Book.jsx';
 import Portal from './pages/public/Portal.jsx';
 import Legal from './pages/public/Legal.jsx';
 import DataRights from './pages/public/DataRights.jsx';
-import Dashboard from './pages/admin/Dashboard.jsx';
-import Patients from './pages/admin/Patients.jsx';
-import Appointments from './pages/admin/Appointments.jsx';
-import TreatmentPlans from './pages/admin/TreatmentPlans.jsx';
-import ToothChart from './pages/admin/ToothChart.jsx';
-import Dentists from './pages/admin/Dentists.jsx';
-import Invoices from './pages/admin/Invoices.jsx';
-import LeadCRM from './pages/admin/LeadCRM.jsx';
-import Social from './pages/admin/Social.jsx';
-import ReviewsAdmin from './pages/admin/ReviewsAdmin.jsx';
-import Recall from './pages/admin/Recall.jsx';
-import Automations from './pages/admin/Automations.jsx';
-import AiAssistant from './pages/admin/AiAssistant.jsx';
-import Tasks from './pages/admin/Tasks.jsx';
-import WhatsApp from './pages/admin/WhatsApp.jsx';
-import QrCodes from './pages/admin/QrCodes.jsx';
-import Inventory from './pages/admin/Inventory.jsx';
-import Settings from './pages/admin/Settings.jsx';
-import Integrations from './pages/admin/Integrations.jsx';
-import Agency from './pages/admin/Agency.jsx';
-import WebsiteMgr from './pages/admin/WebsiteMgr.jsx';
-import Compliance from './pages/admin/Compliance.jsx';
-import Staff from './pages/admin/Staff.jsx';
-import Expenses from './pages/admin/Expenses.jsx';
-import Waitlist from './pages/admin/Waitlist.jsx';
-import MissedCalls from './pages/admin/MissedCalls.jsx';
-import IntakeAdmin from './pages/admin/IntakeAdmin.jsx';
 import Intake from './pages/public/Intake.jsx';
 import Blog from './pages/public/Blog.jsx';
 import BlogPost from './pages/public/BlogPost.jsx';
-import BlogAdmin from './pages/admin/BlogAdmin.jsx';
-import LabTracker from './pages/admin/LabTracker.jsx';
-import Prescriptions from './pages/admin/Prescriptions.jsx';
-import ClinicalNotes from './pages/admin/ClinicalNotes.jsx';
-import Consents from './pages/admin/Consents.jsx';
-import Audit from './pages/admin/Audit.jsx';
+// Admin pages are code-split (big-rounds 2026-11-30): the public bundle no
+// longer carries the whole admin + recharts. Public pages stay eager.
+const Dashboard = lazy(() => import('./pages/admin/Dashboard.jsx'));
+const Patients = lazy(() => import('./pages/admin/Patients.jsx'));
+const PatientProfile = lazy(() => import('./pages/admin/PatientProfile.jsx'));
+const Appointments = lazy(() => import('./pages/admin/Appointments.jsx'));
+const TreatmentPlans = lazy(() => import('./pages/admin/TreatmentPlans.jsx'));
+const ToothChart = lazy(() => import('./pages/admin/ToothChart.jsx'));
+const Dentists = lazy(() => import('./pages/admin/Dentists.jsx'));
+const Invoices = lazy(() => import('./pages/admin/Invoices.jsx'));
+const LeadCRM = lazy(() => import('./pages/admin/LeadCRM.jsx'));
+const Social = lazy(() => import('./pages/admin/Social.jsx'));
+const ReviewsAdmin = lazy(() => import('./pages/admin/ReviewsAdmin.jsx'));
+const Recall = lazy(() => import('./pages/admin/Recall.jsx'));
+const Automations = lazy(() => import('./pages/admin/Automations.jsx'));
+const AiAssistant = lazy(() => import('./pages/admin/AiAssistant.jsx'));
+const Tasks = lazy(() => import('./pages/admin/Tasks.jsx'));
+const WhatsApp = lazy(() => import('./pages/admin/WhatsApp.jsx'));
+const QrCodes = lazy(() => import('./pages/admin/QrCodes.jsx'));
+const Inventory = lazy(() => import('./pages/admin/Inventory.jsx'));
+const Settings = lazy(() => import('./pages/admin/Settings.jsx'));
+const Integrations = lazy(() => import('./pages/admin/Integrations.jsx'));
+const Agency = lazy(() => import('./pages/admin/Agency.jsx'));
+const WebsiteMgr = lazy(() => import('./pages/admin/WebsiteMgr.jsx'));
+const Compliance = lazy(() => import('./pages/admin/Compliance.jsx'));
+const Staff = lazy(() => import('./pages/admin/Staff.jsx'));
+const Expenses = lazy(() => import('./pages/admin/Expenses.jsx'));
+const Waitlist = lazy(() => import('./pages/admin/Waitlist.jsx'));
+const MissedCalls = lazy(() => import('./pages/admin/MissedCalls.jsx'));
+const IntakeAdmin = lazy(() => import('./pages/admin/IntakeAdmin.jsx'));
+const BlogAdmin = lazy(() => import('./pages/admin/BlogAdmin.jsx'));
+const LabTracker = lazy(() => import('./pages/admin/LabTracker.jsx'));
+const Prescriptions = lazy(() => import('./pages/admin/Prescriptions.jsx'));
+const ClinicalNotes = lazy(() => import('./pages/admin/ClinicalNotes.jsx'));
+const Consents = lazy(() => import('./pages/admin/Consents.jsx'));
+const Audit = lazy(() => import('./pages/admin/Audit.jsx'));
+const XrayVault = lazy(() => import('./pages/admin/XrayVault.jsx'));
+const Payouts = lazy(() => import('./pages/admin/Payouts.jsx'));
 
 // Reset scroll to top on every route change (HashRouter keeps scroll position otherwise)
 function ScrollToTop() {
@@ -72,9 +78,11 @@ function RequireStaff({ children }) {
 function RequireRole({ roles, children }) {
   const s = getSession();
   if (!s || !s.staff) return <Navigate to="/admin-login" replace />;
-  if (s.staff.role === 'super') return children;
+  // Suspense here covers every lazy admin page behind a role guard.
+  const wrapped = <Suspense fallback={<LoadingSkeleton rows={4} />}>{children}</Suspense>;
+  if (s.staff.role === 'super') return wrapped;
   if (!roles.includes(s.staff.role)) return <Navigate to="/admin" replace />;
-  return children;
+  return wrapped;
 }
 const R = {
   audit: ['admin'],
@@ -108,7 +116,9 @@ const R = {
   prescriptions: ['admin', 'dentist'],
   clinicalNotes: ['admin', 'dentist'],
   consents: ['admin', 'dentist', 'front'],
-  blog: ['admin']
+  blog: ['admin'],
+  xrayVault: ['admin', 'dentist', 'front'],
+  payouts: ['admin']
 };
 
 class ErrorBoundary extends React.Component {
@@ -163,9 +173,12 @@ export default function App() {
         <Route path="/blog/:slug" element={<BlogPost />} />
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
-        <Route index element={<Dashboard />} />
-        <Route path="audit" element={<RequireRole roles={R.audit}><Audit /></RequireRole>} />
-        <Route path="patients" element={<RequireRole roles={R.patients}><Patients /></RequireRole>} />
+        <Route index element={<Suspense fallback={<LoadingSkeleton rows={4} />}><Dashboard /></Suspense>} />
+        <Route path="audit" element={<RequireRole roles={R.audit}><Suspense fallback={<LoadingSkeleton rows={4} />}><Audit /></Suspense></RequireRole>} />
+        <Route path="patients" element={<RequireRole roles={R.patients}><Suspense fallback={<LoadingSkeleton rows={4} />}><Patients /></Suspense></RequireRole>} />
+        <Route path="patients/:id" element={<RequireRole roles={R.patients}><Suspense fallback={<LoadingSkeleton rows={5} />}><PatientProfile /></Suspense></RequireRole>} />
+        <Route path="xray-vault" element={<RequireRole roles={R.xrayVault}><Suspense fallback={<LoadingSkeleton rows={3} />}><XrayVault /></Suspense></RequireRole>} />
+        <Route path="payouts" element={<RequireRole roles={R.payouts}><Suspense fallback={<LoadingSkeleton rows={3} />}><Payouts /></Suspense></RequireRole>} />
         <Route path="appointments" element={<RequireRole roles={R.appointments}><Appointments /></RequireRole>} />
         <Route path="treatment-plans" element={<RequireRole roles={R.treatmentPlans}><TreatmentPlans /></RequireRole>} />
         <Route path="tooth-chart" element={<RequireRole roles={R.toothChart}><ToothChart /></RequireRole>} />

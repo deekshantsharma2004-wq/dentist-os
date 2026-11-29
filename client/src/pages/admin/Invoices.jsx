@@ -15,6 +15,8 @@ import {
   ErrorState,
   useToast,
   ConfirmModal,
+  usePagination,
+  Pagination,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { downloadCsv } from '../../lib/csv';
@@ -23,6 +25,7 @@ import { Plus, Trash2, Wallet, AlertTriangle, Link2, CalendarClock } from 'lucid
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
   const [patients, setPatients] = useState([]);
+  const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const { showToast, toastEl } = useToast();
@@ -31,6 +34,7 @@ export default function Invoices() {
 
   // Form state
   const [patientId, setPatientId] = useState('');
+  const [dentistId, setDentistId] = useState('');
   const [items, setItems] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayISO());
@@ -45,12 +49,14 @@ export default function Invoices() {
   const fetchData = async () => {
     try {
       setLoading(true); setLoadError('');
-      const [invData, patData] = await Promise.all([
+      const [invData, patData, dentData] = await Promise.all([
         api.get('/invoices'),
-        api.get('/patients')
+        api.get('/patients'),
+        api.get('/dentists').catch(() => [])
       ]);
       setInvoices(invData || []);
       setPatients(patData || []);
+      setDentists(dentData || []);
     } catch (err) {
       console.error('Failed to load invoices:', err);
       setLoadError('Invoices load nahi hue.');
@@ -87,6 +93,7 @@ export default function Invoices() {
     try {
       await api.post('/invoices', {
         patientId: Number(patientId),
+        ...(dentistId ? { dentistId: Number(dentistId) } : {}),
         items,
         amount: Number(amount) || 0,
         date,
@@ -154,6 +161,32 @@ export default function Invoices() {
     return inv.status === filter;
   });
 
+  const pg = usePagination(filteredInvoices, 10);
+  useEffect(() => { pg.setPage(1); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tally-import CSV (big-rounds 2026-11-30): Sales vouchers with GST split
+  // (CGST/SGST halves). Tally versions differ — CA se column mapping confirm
+  // karna hoga; ye file usi ke liye ready-format hai, guarantee nahi.
+  const exportTally = () => {
+    const toTallyDate = (iso) => {
+      const [y, m, d] = String(iso || '').slice(0, 10).split('-');
+      return y && m && d ? `${d}-${m}-${y}` : '';
+    };
+    downloadCsv(
+      'tally-invoices.csv',
+      ['Date', 'Voucher Type', 'Voucher No.', 'Party Name', 'Description', 'Amount', 'GST Rate %', 'CGST', 'SGST', 'Total Amount', 'Narration'],
+      filteredInvoices.map((inv) => {
+        const gst = Number(inv.taxAmount) || 0;
+        const half = Math.round((gst / 2) * 100) / 100;
+        return [
+          toTallyDate(inv.date), 'Sales', inv.number || `INV-${inv.id}`, getPatientName(inv.patientId),
+          inv.items, inv.amount, inv.taxRate ?? 0, half, gst - half,
+          inv.totalAmount ?? inv.amount, `Dental invoice ${inv.number || inv.id} (${inv.status})`
+        ];
+      })
+    );
+  };
+
   return (
     <div className="space-y-6">
       {loadError && <ErrorState message={loadError} onRetry={fetchData} retryLabel="Dobara load karo" />}
@@ -171,6 +204,9 @@ export default function Invoices() {
               )}
             >
               Export CSV
+            </Button>
+            <Button variant="outline" onClick={exportTally} title="Tally me import ke liye — CA se format confirm karein">
+              Tally CSV
             </Button>
             <Button onClick={openModal}>
               <Plus className="h-4 w-4" />
@@ -243,7 +279,7 @@ export default function Invoices() {
                 </tr>
               </thead>
               <tbody>
-                {filteredInvoices.map((inv) => (
+                {pg.pageItems.map((inv) => (
                   <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
                     <td className="p-4 font-medium">{inv.number || `INV-${inv.id}`}</td>
                     <td className="p-4 font-medium">{getPatientName(inv.patientId)}</td>
@@ -304,6 +340,7 @@ export default function Invoices() {
                 ))}
               </tbody>
             </table>
+            <div className="px-4 pb-4"><Pagination {...pg} /></div>
           </div>
         </Card>
       )}
@@ -351,6 +388,16 @@ export default function Invoices() {
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.phone})
                 </option>
+              ))}
+            </Select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Dentist (payout ke liye, optional)</label>
+            <Select value={dentistId} onChange={(e) => setDentistId(e.target.value)}>
+              <option value="">Koi dentist nahi (unattributed)</option>
+              {dentists.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
               ))}
             </Select>
           </div>

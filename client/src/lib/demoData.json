@@ -120,7 +120,8 @@
     "q": "Is this a real clinic website?",
     "a": "This is a demo clinic (SmileCraft, sample data) built to show how the system works. Photos are licensed stock photos marked DEMO — a real clinic replaces them with its own."
    }
-  ]
+  ],
+  "whatsapp": "+91 98765 43210"
  },
  "dentists": [
   {
@@ -131,7 +132,8 @@
    "days": "Mon – Sat",
    "bio": "10+ years of experience in family and cosmetic dentistry. Known for her gentle, comfort-first approach.",
    "image": null,
-   "tenantId": 1
+   "tenantId": 1,
+   "sharePercent": 40
   },
   {
    "id": 2,
@@ -141,7 +143,8 @@
    "days": "Mon, Wed, Fri",
    "bio": "Invisalign-certified orthodontist specializing in braces and clear aligners for all ages.",
    "image": null,
-   "tenantId": 1
+   "tenantId": 1,
+   "sharePercent": 30
   },
   {
    "id": 3,
@@ -506,7 +509,8 @@
    "items": "Invisalign installment 4",
    "amount": 6000,
    "status": "Paid",
-   "tenantId": 1
+   "tenantId": 1,
+   "dentistId": 1
   },
   {
    "id": 3,
@@ -526,7 +530,8 @@
    "items": "Scaling and polishing",
    "amount": 1500,
    "status": "Paid",
-   "tenantId": 1
+   "tenantId": 1,
+   "dentistId": 1
   },
   {
    "id": 5,
@@ -536,7 +541,8 @@
    "items": "Wisdom tooth extraction",
    "amount": 2500,
    "status": "Paid",
-   "tenantId": 1
+   "tenantId": 1,
+   "dentistId": 2
   },
   {
    "id": 6,
@@ -566,7 +572,8 @@
    "items": "Invisalign installment 3",
    "amount": 800,
    "status": "Paid",
-   "tenantId": 1
+   "tenantId": 1,
+   "dentistId": 2
   },
   {
    "id": 9,
@@ -586,7 +593,8 @@
    "items": "Cleaning",
    "amount": 900,
    "status": "Paid",
-   "tenantId": 1
+   "tenantId": 1,
+   "dentistId": 1
   },
   {
    "id": 11,
@@ -1687,5 +1695,6 @@
    "createdAt": "2026-11-30T10:10:00.000Z",
    "updatedAt": "2026-11-30T10:10:00.000Z"
   }
- ]
+ ],
+ "xrayImages": []
 }

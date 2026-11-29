@@ -81,10 +81,12 @@ export default function Home() {
     return { src: asset(p.src), alt: p.alt };
   };
 
+  // Copy rule (audit M18): process descriptions only — no absolute or
+  // guarantee-style claims the clinic cannot prove.
   const whyChooseUs = [
     { icon: Smile, title: 'Comfort-First Treatments', desc: 'Gentle procedures designed for maximum comfort with modern technique and care.' },
-    { icon: ShieldCheck, title: 'Sterilization-First', desc: 'Strict hygiene standards with autoclaved instruments for every patient.' },
-    { icon: Sparkles, title: 'Transparent Pricing', desc: 'Upfront prices, honest recommendations, and zero hidden charges ever.' },
+    { icon: ShieldCheck, title: 'Sterilization Protocol', desc: 'Instruments are cleaned, autoclaved and sealed following a set hygiene protocol.' },
+    { icon: Sparkles, title: 'Transparent Pricing', desc: 'Prices are shown upfront, and your estimate is explained before treatment starts.' },
     { icon: Calendar, title: 'Easy Online Booking', desc: 'Select your dentist and choose your slot in under a minute.' }
   ];
 
@@ -116,7 +118,7 @@ export default function Home() {
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 gap-y-2 pt-1 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-primary" /> Mon–Sat, 09:00–18:00</span>
               <span className="inline-flex items-center gap-1.5"><IndianRupee className="h-3.5 w-3.5 text-primary" /> Price shown before you book</span>
-              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Sterilized instruments, every patient</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-primary" /> Sterilization protocol followed</span>
             </div>
           </Reveal>
 
@@ -256,7 +258,7 @@ export default function Home() {
               />
               <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>
               <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-card/95 backdrop-blur border border-border/60 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Before every patient</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">Our hygiene protocol</p>
                 <ul className="mt-1.5 space-y-1 text-xs font-medium">
                   {['Instruments autoclaved and sealed', 'Chair and surfaces disinfected', 'Fresh gloves and disposables'].map((line) => (
                     <li key={line} className="flex items-center gap-2"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" />{line}</li>
@@ -272,8 +274,8 @@ export default function Home() {
               plan and pricing upfront, and keeps your comfort at the centre of everything we do.
             </p>
             <p className="text-sm text-muted-foreground">
-              Strict sterilization protocol, gentle techniques, and a calm, modern clinic — the reasons
-              families across Bengaluru trust us with their smiles.
+              A set sterilization protocol, gentle techniques, and a calm, modern clinic — with
+              treatment explained clearly before it starts.
             </p>
             <Button variant="outline" size="sm" onClick={() => navigate('/team')}>
               Meet Our Dentists <ArrowRight className="h-4 w-4" />

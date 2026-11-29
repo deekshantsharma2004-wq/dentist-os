@@ -33,7 +33,8 @@ export default function Dentists() {
     days: '',
     bio: '',
     rating: 5,
-    image: ''
+    image: '',
+    sharePercent: ''
   });
 
   const fetchDentists = async () => {
@@ -60,7 +61,8 @@ export default function Dentists() {
       days: 'Mon - Fri, 9:00 AM - 5:00 PM',
       bio: '',
       rating: 5,
-      image: ''
+      image: '',
+      sharePercent: ''
     });
     setModalOpen(true);
   };
@@ -73,7 +75,8 @@ export default function Dentists() {
       days: dentist.days || '',
       bio: dentist.bio || '',
       rating: dentist.rating ?? 5,
-      image: dentist.image || ''
+      image: dentist.image || '',
+      sharePercent: dentist.sharePercent ?? ''
     });
     setModalOpen(true);
   };
@@ -87,7 +90,9 @@ export default function Dentists() {
         days: form.days,
         bio: form.bio,
         rating: Number(form.rating || 5),
-        image: form.image ? String(form.image).slice(0, 500) : null
+        image: form.image ? String(form.image).slice(0, 500) : null,
+        // Consultant payout share — blank = not set (Payouts page shows "Not set")
+        sharePercent: form.sharePercent === '' || form.sharePercent === null ? null : Number(form.sharePercent)
       };
 
       if (editingDentist) {
@@ -192,6 +197,10 @@ export default function Dentists() {
                   </div>
                 )}
 
+                <p className="text-sm text-muted-foreground">
+                  Payout share: {d.sharePercent === undefined || d.sharePercent === null ? 'Not set' : `${d.sharePercent}%`}
+                </p>
+
                 {d.bio && (
                   <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
                     {d.bio}
@@ -266,6 +275,18 @@ export default function Dentists() {
                 onChange={(r) => setForm({ ...form, rating: r })}
               />
             </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium mb-1">Payout Share % (0–100, khali = not set)</label>
+            <Input
+              type="number"
+              min="0"
+              max="100"
+              value={form.sharePercent}
+              onChange={(e) => setForm({ ...form, sharePercent: e.target.value })}
+              placeholder="e.g. 40 — Consultant Payouts page par hisaab lagega"
+            />
           </div>
 
           <div>

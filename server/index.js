@@ -14,7 +14,8 @@ app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
   next();
 });
-app.use(express.json({ limit: '256kb', verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); } }));
+// 4mb: X-ray vault uploads images as base64 JSON (capped ~2.1 MB in api.js).
+app.use(express.json({ limit: '4mb', verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); } }));
 
 app.use('/api', router);
 

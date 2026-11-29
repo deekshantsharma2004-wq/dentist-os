@@ -58,14 +58,18 @@ export default function Portal() {
     setResendIn(data.resendInSec || 60);
   };
 
+  // +91 normalize (big-rounds 2026-11-30): "+91 98765 43210" → "9876543210"
+  const normalizePhoneInput = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+
   const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setLoginError('');
-    const raw = phone.trim();
+    const raw = normalizePhoneInput(phone);
     if (!/^[6-9][0-9]{9}$/.test(raw)) {
       setLoginError('Please enter a valid 10-digit Indian mobile number.');
       return;
     }
+    setPhone(raw);
 
     try {
       setLoading(true);
@@ -91,7 +95,7 @@ export default function Portal() {
 
     try {
       setLoading(true);
-      const data = await api.post('/portal/otp/verify', { phone: phone.trim(), code: otpCode.trim() });
+      const data = await api.post('/portal/otp/verify', { phone: normalizePhoneInput(phone), code: otpCode.trim() });
       setPortalData(data);
     } catch (err) {
       setLoginError(err.message || 'Verification failed. Please try again.');
@@ -104,7 +108,7 @@ export default function Portal() {
     setLoginError('');
     try {
       setLoading(true);
-      await requestOtp(phone.trim());
+      await requestOtp(normalizePhoneInput(phone));
     } catch (err) {
       setLoginError(err.message || 'Failed to resend the code.');
     } finally {
@@ -119,7 +123,8 @@ export default function Portal() {
       setRegError('Name and Phone number are required.');
       return;
     }
-    if (!/^[6-9][0-9]{9}$/.test(regForm.phone.trim())) {
+    const regPhone = normalizePhoneInput(regForm.phone);
+    if (!/^[6-9][0-9]{9}$/.test(regPhone)) {
       setRegError('Please enter a valid 10-digit Indian mobile number.');
       return;
     }
@@ -128,15 +133,15 @@ export default function Portal() {
       setLoading(true);
       await api.post('/portal/register', {
         name: regForm.name.trim(),
-        phone: regForm.phone.trim(),
+        phone: regPhone,
         email: regForm.email.trim() || undefined,
         age: regForm.age ? Number(regForm.age) : undefined,
         gender: regForm.gender
       });
       // Profile created — now verify the phone with an OTP before showing records.
-      setPhone(regForm.phone.trim());
+      setPhone(regPhone);
       setShowRegister(false);
-      await requestOtp(regForm.phone.trim());
+      await requestOtp(regPhone);
     } catch (err) {
       setRegError(err.message || 'Registration failed. Please try again.');
     } finally {

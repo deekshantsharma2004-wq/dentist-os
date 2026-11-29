@@ -302,6 +302,40 @@ export function ConfirmModal({ open, onClose, title = 'Are you sure?', message, 
   );
 }
 
+/**
+ * Client-side pagination for long lists (big-rounds 2026-11-30).
+ * const pg = usePagination(rows, 10); render pg.pageItems + <Pagination {...pg} />
+ * Page auto-clamps when the list shrinks (filter/search/delete).
+ */
+export function usePagination(items, pageSize = 10) {
+  const [page, setPage] = useState(1);
+  const total = items.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, pageCount);
+  useEffect(() => { if (page !== safePage) setPage(safePage); }, [page, safePage]);
+  const start = (safePage - 1) * pageSize;
+  return {
+    page: safePage, setPage, pageCount, total, pageSize,
+    pageItems: items.slice(start, start + pageSize),
+    rangeStart: total === 0 ? 0 : start + 1,
+    rangeEnd: Math.min(total, start + pageSize)
+  };
+}
+
+export function Pagination({ page, setPage, pageCount, total, rangeStart, rangeEnd }) {
+  if (total === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+      <p className="text-xs text-muted-foreground">Showing {rangeStart}–{rangeEnd} of {total}</p>
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+        <span className="text-xs font-medium text-muted-foreground">Page {page} of {pageCount}</span>
+        <Button variant="outline" size="sm" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Next</Button>
+      </div>
+    </div>
+  );
+}
+
 /** Small success confirmation toast. Auto-dismisses. */
 export function SuccessToast({ message, onClose }) {
   useEffect(() => {

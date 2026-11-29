@@ -117,3 +117,13 @@ Tasks, Inventory, Automations (rule engine UI), AI Assistant, WhatsApp inbox UI,
 - ✅ Blog: article-to-article inline links [text](/blog/slug) safe renderer se (koi HTML inject nahi), cover photo field (admin + public render), sitemap dynamic note
 - ✅ MAJOR fixes: review unpublish, intake→patient convert, incident close, Tasks assignees asal dentists se (fake naam hate), money guard server+demo (negative/zero amount 400), 404 page + ErrorBoundary
 - Smoke: dono build PASS, server API 23/23 PASS (temp DB port 4021; real db.json untouched). Deploy nahi hua — parent karega.
+
+## Big-rounds (30 Nov 2026, research/46 — founder order "team laga do, isko ready karo")
+- ✅ X-Ray Vault (/admin/xray-vault): patient-wise X-ray/photo upload (browser resize → base64, ~2 MB cap), list/view, soft-delete (admin only) — storage only, koi AI diagnosis claim nahi; server+demo parity, tenant isolation
+- ✅ Consultant Payouts (/admin/payouts): dentist sharePercent (Dentists page, 0–100 guard), invoice par optional dentistId, GET /payouts monthly report (collected × share, unattributed alag) — hisaab sirf, payment clinic karega
+- ✅ Tally CSV export (Invoices page): Sales voucher format, CGST/SGST split — CA se mapping confirm karni hogi
+- ✅ Public conversion: WhatsApp CTA (wa.me, Settings whatsapp/phone se) mobile bar + footer; +91 phone normalize Book + Portal (Contact/Intake pehle se the); Home claims cleanup (absolute claims → process language)
+- ✅ Pagination (Patients/Invoices 10-per-page, Appointments 5 date-groups) + code-split (admin pages lazy; public bundle ~952KB → ~311KB, Dashboard/recharts alag chunk)
+- ✅ Patient Profile (/admin/patients/:id, founder add-on): naam click → poori profile — details edit, appointments, plans+estimates, tooth chart summary, prescriptions (dentist approve), invoices, lab cases, consents, intake, X-rays, clinical notes; har section role ke hisaab se (locked section = saaf note, page crash nahi)
+- ✅ Parity fix: server me generic GET /:table/:id missing tha (demo me tha) — joda gaya
+- Smoke: dono build PASS, server API 28/28 PASS (temp DB port 4022), demo api-demo jsdom run-test 16/16 PASS. Deploy nahi hua — parent karega. Visual browser click-through + iPhone render abhi baki (parent/founder).
