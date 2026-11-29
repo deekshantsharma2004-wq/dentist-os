@@ -10,6 +10,7 @@ import {
   PageHeader,
   StatCard,
   EmptyState,
+  LoadingSkeleton,
   statusVariant
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
@@ -216,7 +217,7 @@ export default function Invoices() {
       </div>
 
       {loading ? (
-        <div className="py-8 text-center text-muted-foreground">Loading…</div>
+        <LoadingSkeleton rows={3} />
       ) : filteredInvoices.length === 0 ? (
         <EmptyState title="No invoices found" subtitle="No invoices match the selected filter." />
       ) : (

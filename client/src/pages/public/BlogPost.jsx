@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/utils';
-import { Button, Badge } from '../../components/ui';
+import { Button, Badge, LoadingSkeleton } from '../../components/ui';
 import { usePageMeta } from '../../lib/seo';
 import { CalendarDays, User, ArrowLeft, Info } from 'lucide-react';
 
@@ -67,7 +67,7 @@ export default function BlogPost() {
   }, [post]);
 
   if (state === 'loading') {
-    return <div className="mx-auto max-w-3xl px-4 py-16 text-center text-sm text-muted-foreground">Loading article...</div>;
+    return <div className="mx-auto max-w-3xl px-4 py-8"><LoadingSkeleton rows={4} /></div>;
   }
   if (state === 'notfound' || !post) {
     return (

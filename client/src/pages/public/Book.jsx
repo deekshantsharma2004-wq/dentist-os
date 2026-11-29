@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate, formatINR, todayISO, next7Days } from '../../lib/utils';
-import { Button, Card, Avatar, Input, Textarea, Badge } from '../../components/ui';
+import { Button, Card, Avatar, Input, Textarea, Badge, LoadingSkeleton } from '../../components/ui';
 import { CheckCircle2, Calendar, Clock, User, UserCheck, Stethoscope, ChevronRight, ChevronLeft } from 'lucide-react';
 import { getServicePhoto } from '../../lib/servicePhotos';
 import { usePageMeta } from '../../lib/seo';
@@ -499,7 +499,7 @@ export default function Book() {
                 Pick a date above to see available time slots.
               </div>
             ) : loadingSlots ? (
-              <div className="text-center py-8 text-sm text-muted-foreground">Loading slots...</div>
+              <LoadingSkeleton rows={2} />
             ) : slots.length === 0 ? (
               <div className="text-center py-8 text-sm text-muted-foreground">
                 No slots available for this date. Please choose another date above.

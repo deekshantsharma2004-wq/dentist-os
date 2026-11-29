@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { HeartPulse, Phone, Mail, Clock, MapPin, Menu, X, CalendarCheck, Megaphone } from 'lucide-react';
 import { api } from '../lib/api';
+import { OfflineBanner } from './ui';
 
 // Patient-facing nav only — conversion first. Staff Login / Patient Portal /
 // Intake Form live in the footer (small links), not in the front nav.
@@ -122,6 +123,7 @@ export default function PublicLayout() {
         </div>
       )}
 
+      <OfflineBanner />
       <main className="flex-1 pb-20 md:pb-0">
         <Outlet />
       </main>

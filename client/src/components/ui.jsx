@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import clsx from 'clsx';
 
 export function cn(...args) {
@@ -217,11 +217,75 @@ export function StarRating({ value = 0, onChange, className }) {
   );
 }
 
-export function EmptyState({ title = 'Nothing here yet', subtitle }) {
+export function EmptyState({ title = 'Nothing here yet', subtitle, action }) {
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed p-10 text-center">
       <p className="font-medium">{title}</p>
       {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/** Skeleton placeholder shaped like the content that is loading. */
+export function LoadingSkeleton({ rows = 3, className = '' }) {
+  return (
+    <div className={cn('animate-pulse space-y-3 py-4', className)} role="status" aria-label="Loading">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-16 rounded-lg bg-muted" />
+      ))}
+      <span className="sr-only">Loading…</span>
+    </div>
+  );
+}
+
+/** Plain-language error with a specific retry action. Input/data stays safe. */
+export function ErrorState({ title = 'Something went wrong', message, onRetry, retryLabel = 'Try again' }) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-red-200 bg-red-50 p-10 text-center" role="alert">
+      <p className="font-medium text-red-700">{title}</p>
+      <p className="mt-1 text-sm text-red-600">{message || 'We could not load this. Your saved data is safe.'}</p>
+      {onRetry && (
+        <Button variant="outline" className="mt-4 min-h-[44px]" onClick={onRetry}>{retryLabel}</Button>
+      )}
+    </div>
+  );
+}
+
+/** Calm offline banner — cached content keeps working, never a full-screen error. */
+export function useOnline() {
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  return online;
+}
+
+export function OfflineBanner() {
+  const online = useOnline();
+  if (online) return null;
+  return (
+    <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-sm text-amber-800" role="status">
+      You are offline. Showing saved content — changes will sync when you are back.
+    </div>
+  );
+}
+
+/** Small success confirmation toast. Auto-dismisses. */
+export function SuccessToast({ message, onClose }) {
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(() => onClose && onClose(), 4000);
+    return () => clearTimeout(t);
+  }, [message, onClose]);
+  if (!message) return null;
+  return (
+    <div className="fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-emerald-600 px-5 py-3 text-sm font-medium text-white shadow-lg" role="status">
+      {message}
     </div>
   );
 }

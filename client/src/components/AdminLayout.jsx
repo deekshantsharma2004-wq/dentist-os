@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import { HeartPulse, Bell, LogOut, Building2, Menu, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { OfflineBanner } from './ui';
 import { getSession, clearSession, updateSession, applyTenantTheme, ROLE_LABELS } from '../lib/auth';
 
 // Role keys: super (agency owner), admin (clinic admin), dentist, front (receptionist)
@@ -273,6 +274,7 @@ export default function AdminLayout() {
             </div>
           </div>
         </header>
+        <OfflineBanner />
         <main className="safe-bottom min-w-0 flex-1 p-3 sm:p-6">
           <Outlet />
         </main>

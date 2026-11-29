@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/utils';
-import { Card, Badge } from '../../components/ui';
+import { Card, Badge, LoadingSkeleton, ErrorState } from '../../components/ui';
 import { Reveal } from '../../lib/motion';
 import { usePageMeta } from '../../lib/seo';
 import { CalendarDays, User, ArrowRight } from 'lucide-react';
@@ -15,15 +15,19 @@ export default function Blog() {
   });
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let isMounted = true;
+    setLoading(true);
+    setLoadError(false);
     api.get('/blogPosts')
       .then((data) => { if (isMounted && Array.isArray(data)) setPosts(data); })
-      .catch(() => {})
+      .catch(() => { if (isMounted) setLoadError(true); })
       .finally(() => { if (isMounted) setLoading(false); });
     return () => { isMounted = false; };
-  }, []);
+  }, [attempt]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 space-y-6">
@@ -35,7 +39,9 @@ export default function Blog() {
       </Reveal>
 
       {loading ? (
-        <div className="text-center py-10 text-sm text-muted-foreground">Loading articles...</div>
+        <LoadingSkeleton rows={3} />
+      ) : loadError ? (
+        <ErrorState title="Articles could not load" onRetry={() => setAttempt((a) => a + 1)} retryLabel="Reload articles" />
       ) : posts.length === 0 ? (
         <div className="text-center py-10 text-sm text-muted-foreground">
           Abhi koi article publish nahi hua hai. Jaldi hi naye articles aayenge.

@@ -11,6 +11,7 @@ import {
   PageHeader,
   Avatar,
   EmptyState,
+  LoadingSkeleton,
   statusVariant
 } from '../../components/ui';
 import { formatDate, todayISO } from '../../lib/utils';
@@ -140,7 +141,7 @@ export default function Patients() {
   });
 
   if (loading) {
-    return <div className="text-muted-foreground p-6">Loading…</div>;
+    return <div className="p-6"><LoadingSkeleton rows={4} /></div>;
   }
 
   return (
