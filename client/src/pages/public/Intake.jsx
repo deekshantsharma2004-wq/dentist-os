@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { usePageMeta } from '../../lib/seo';
 import { api } from '../../lib/api';
 import { Button, Card, Input, Select, Textarea } from '../../components/ui';
 
 export default function Intake() {
+  usePageMeta({ title: 'Patient Intake Form', description: 'Fill your details before your visit so the clinic is ready for you.', path: '#/intake' });
   const [form, setForm] = useState({
     name: '', phone: '', email: '', age: '', gender: '',
     chiefComplaint: '', allergies: '', medicalHistory: '', consentGiven: false

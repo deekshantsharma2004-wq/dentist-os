@@ -23,7 +23,7 @@ export default function WebsiteMgr() {
   const [showSuccess, setShowSuccess] = useState(false);
 
   const [settings, setSettings] = useState({
-    heroTitle: 'Advanced Dental Care for Your Perfect Smile',
+    heroTitle: 'Dental care, explained clearly before you book',
     heroSubtitle: 'Expert dentistry in Bengaluru with state-of-the-art technology and compassionate care.',
     tagline: 'SmileCraft Dental Clinic — Indiranagar, Bengaluru',
     showServices: true,
@@ -45,7 +45,7 @@ export default function WebsiteMgr() {
         const data = await api.get('/settings/mine');
         if (data) {
           setSettings({
-            heroTitle: data.heroTitle || 'Advanced Dental Care for Your Perfect Smile',
+            heroTitle: data.heroTitle || 'Dental care, explained clearly before you book',
             heroSubtitle: data.heroSubtitle || 'Expert dentistry in Bengaluru with state-of-the-art technology and compassionate care.',
             tagline: data.tagline || 'SmileCraft Dental Clinic — Indiranagar, Bengaluru',
             showServices: data.showServices ?? true,

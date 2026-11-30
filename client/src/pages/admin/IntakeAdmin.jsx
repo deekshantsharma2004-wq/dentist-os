@@ -6,7 +6,7 @@ import { Card, Badge, PageHeader, Button, EmptyState,
   ConfirmModal,
 } from '../../components/ui';
 import { formatDate } from '../../lib/utils';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 
 export default function IntakeAdmin() {
   const [items, setItems] = useState([]);
@@ -27,6 +27,14 @@ export default function IntakeAdmin() {
       }
     })();
   }, []);
+
+  const deleteSubmission = async (x) => {
+    try {
+      await api.del(`/intakeSubmissions/${x.id}`);
+      setItems((prev) => prev.filter((i) => i.id !== x.id));
+      showToast('Intake form delete ho gaya');
+    } catch (err) { setLoadError(err.message || 'Delete nahi hua.'); }
+  };
 
   const convertToPatient = async (x) => {
     try {
@@ -67,7 +75,10 @@ export default function IntakeAdmin() {
               {x.chiefComplaint && <p className="mt-3 text-sm"><strong>Problem:</strong> {x.chiefComplaint}</p>}
               {x.medicalHistory && <p className="mt-2 text-sm"><strong>Medical history:</strong> {x.medicalHistory}</p>}
               {x.email && <p className="mt-2 text-sm text-muted-foreground">{x.email}</p>}
-              {x.status !== 'Converted to patient' && <Button size="sm" className="mt-3" onClick={() => convertToPatient(x)}>Convert to Patient</Button>}
+              <div className="mt-3 flex gap-2">
+                {x.status !== 'Converted to patient' && <Button size="sm" onClick={() => convertToPatient(x)}>Convert to Patient</Button>}
+                <Button size="sm" variant="outline" aria-label="Delete intake form" onClick={() => deleteSubmission(x)}><Trash2 className="h-3.5 w-3.5" /></Button>
+              </div>
             </Card>
           ))}
         </div>

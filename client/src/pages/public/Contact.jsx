@@ -24,8 +24,8 @@ export default function Contact() {
 
   // Owner can hide contact details in Admin → Website Mgr
   const showContact = settings?.showContact !== false;
-  const address = settings?.address || '12 MG Road, Bengaluru, Karnataka 560001';
-  const phone = settings?.phone || '+91 98765 43210';
+  const address = settings?.address || '';
+  const phone = settings?.phone || '';
   const phones = Array.isArray(settings?.phones) && settings.phones.length ? settings.phones : [phone];
   // WhatsApp link: digits only (wa.me breaks with + or hyphens — audit fix).
   const waDigits = String(settings?.whatsapp || phone).replace(/\D/g, '').replace(/^0+/, '').replace(/^(?!91)/, '91');
@@ -165,7 +165,7 @@ export default function Contact() {
                 <label className="text-sm font-medium">Phone Number *</label>
                 <Input
                   type="tel"
-                  placeholder="+91 98765 43210"
+                  placeholder="10-digit mobile number"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   required

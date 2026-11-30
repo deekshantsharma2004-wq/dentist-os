@@ -38,8 +38,10 @@ tenants[i] = {
 ### `whatsapp` — WhatsApp Business
 | Field | Type | Purpose | Consumed by |
 |-------|------|---------|-------------|
-| `phoneNumber` | string | WhatsApp Business number (E.164, e.g. `+919000011111`) | Appointment confirmations, reminders, WhatsApp inbox |
-| `apiKey` | string | Meta Cloud API / BSP key | Message sending (Phase 10) |
+| `phoneNumberId` | string | Meta phone number ID (from WhatsApp Manager) | Message sending |
+| `apiKey` | string | Meta Cloud API permanent access token | Message sending |
+| `appSecret` | string | Meta app secret | Webhook signature verification (required — webhook fails closed without it) |
+| `verifyToken` | string | Webhook verify token you choose in Meta dashboard | Webhook setup handshake |
 
 ### `sms` — SMS Gateway (MSG91 / Twilio)
 | Field | Type | Purpose | Consumed by |
@@ -51,7 +53,8 @@ tenants[i] = {
 | Field | Type | Purpose | Consumed by |
 |-------|------|---------|-------------|
 | `keyId` | string | `rzp_live_…` public key | Checkout for advance payments / invoice settlement |
-| `keySecret` | string | Secret key | Server-side payment verification (Phase 10) |
+| `keySecret` | string | Secret key | Server-side payment verification |
+| `webhookSecret` | string | Razorpay webhook secret | Auto-mark invoice Paid on payment (REQUIRED for auto-Paid; without it staff must mark Paid manually) |
 
 ### `calendar` — Google Calendar
 | Field | Type | Purpose | Consumed by |

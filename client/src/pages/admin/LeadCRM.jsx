@@ -15,10 +15,11 @@ import {
   useToast,
   ConfirmModal,
 } from '../../components/ui';
-import { Plus } from 'lucide-react';
+import { Plus, Search, Trash2 } from 'lucide-react';
 
 export default function LeadCRM() {
   const [leads, setLeads] = useState([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const { showToast, toastEl } = useToast();
@@ -107,6 +108,15 @@ export default function LeadCRM() {
     }
   };
 
+  const handleDeleteLead = async (lead) => {
+    try {
+      await api.del(`/leads/${lead.id}`);
+      setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    } catch (err) {
+      console.error('Failed to delete lead:', err);
+    }
+  };
+
   const conversionRate = leads.length
     ? Math.round((leads.filter((l) => l.status === 'Converted').length / leads.length) * 100)
     : 0;
@@ -118,10 +128,16 @@ export default function LeadCRM() {
         title="Lead CRM"
         subtitle={`${leads.length} leads • ${conversionRate}% conversion`}
         actions={
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Search by name or phone…" className="w-64 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
           <Button onClick={openModal}>
             <Plus className="h-4 w-4" />
             Add Lead
           </Button>
+          </div>
         }
       />
 
@@ -130,7 +146,9 @@ export default function LeadCRM() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {columns.map((colStatus) => {
-            const colLeads = leads.filter((l) => l.status === colStatus);
+            const colLeads = leads.filter((l) => l.status === colStatus && (!search.trim()
+              || (l.name || '').toLowerCase().includes(search.toLowerCase())
+              || (l.phone || '').includes(search.trim())));
             return (
               <div key={colStatus} className="bg-muted/30 p-3 rounded-lg flex flex-col gap-3 min-h-[300px]">
                 <div className="flex items-center justify-between px-1">
@@ -175,6 +193,7 @@ export default function LeadCRM() {
 
                       <div className="pt-2 border-t flex items-center justify-between gap-2">
                         <Button variant="outline" size="sm" onClick={() => openEditLead(lead)}>Edit</Button>
+                        <Button variant="outline" size="sm" aria-label="Delete lead" onClick={() => handleDeleteLead(lead)}><Trash2 className="h-3.5 w-3.5" /></Button>
                         <label className="text-[10px] font-medium text-muted-foreground">Status:</label>
                         <Select
                           className="h-7 text-xs w-28 py-0"

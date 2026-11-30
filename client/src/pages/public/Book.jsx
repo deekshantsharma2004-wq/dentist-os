@@ -28,6 +28,8 @@ export default function Book() {
   const [clinicName, setClinicName] = useState(() => tenantPreset()?.clinicName || 'SmileCraft Dental Clinic');
   const [dentists, setDentists] = useState([]);
   const [slots, setSlots] = useState([]);
+  const [slotsError, setSlotsError] = useState(false);
+  const [slotsRetry, setSlotsRetry] = useState(0);
 
   const [selectedServices, setSelectedServices] = useState([]); // [{ name, price, desc }] — multi-select
   const [selectedDentist, setSelectedDentist] = useState(null); // { id, name } or null (No Preference)
@@ -87,6 +89,7 @@ export default function Book() {
     }
     let isMounted = true;
     setLoadingSlots(true);
+    setSlotsError(false);
     const query = `/slots?date=${selectedDate}${selectedDentist?.id ? `&dentistId=${selectedDentist.id}` : ''}`;
     api.get(query)
       .then((data) => {
@@ -95,13 +98,14 @@ export default function Book() {
         }
       })
       .catch(() => {
-        if (isMounted) setSlots([]);
+        // Network failure must NOT look like a fully-booked day.
+        if (isMounted) { setSlots([]); setSlotsError(true); }
       })
       .finally(() => {
         if (isMounted) setLoadingSlots(false);
       });
     return () => { isMounted = false; };
-  }, [selectedDate, selectedDentist]);
+  }, [selectedDate, selectedDentist, slotsRetry]);
 
   // Handlers for Step Next / Back
   const handleNext = () => {
@@ -514,7 +518,11 @@ export default function Book() {
               <LoadingSkeleton rows={2} />
             ) : slots.length === 0 ? (
               <div className="text-center py-8 text-sm text-muted-foreground">
-                No slots available for this date. Please choose another date above.
+                {slotsError ? (
+                  <>Slots could not be loaded. Please check your connection and <button type="button" className="underline font-semibold" onClick={() => setSlotsRetry((n) => n + 1)}>tap to retry</button>.</>
+                ) : (
+                  <>No slots available for this date. Please choose another date above.</>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">

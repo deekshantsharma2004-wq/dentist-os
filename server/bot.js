@@ -19,16 +19,22 @@ const BANNED_PATTERNS = [
 ];
 
 const MEDICAL_PATTERNS = [
-  /dard|pain|toothache|swelling|sujan|bleed|khoon|fever|bukhar/i,
-  /dawa|medicine|tablet|antibiotic|painkiller|dose/i,
+  /dard|pain|toothache|swelling|swollen|sujan|soojan|bleed|khoon|fever|bukhar/i,
+  /dawa|medicine|tablet|antibiotic|painkiller|dose|goli/i,
   /root canal lagega|extraction hoga|diagnos/i,
-  /emergency|accident|toot gaya|broken tooth|chot/i
+  /emergency|accident|toot gaya|broken tooth|chot|gir gaya/i,
+  /sensitivity|sensitive|thanda garam|garam thanda|jhunjhunahat/i,
+  /hil raha|loose tooth|masoode|gums|pus|peep|abscess|phoda/i,
+  /khaana nahi|so nahi|neend nahi|raat bhar|tez dard|bahut dard/i
 ];
 
 const PRICE_PATTERNS = [/price|cost|charge|kitna|fees|daam|rate/i];
 const BOOKING_PATTERNS = [/book|appointment|slot|time|kal|aaj|tomorrow|today|visit/i];
 const REVIEW_PATTERNS = [/review|feedback|anubhav|experience/i];
-const STOP_RE = /^(stop|unsubscribe|opt[- ]?out)$/i;
+const STOP_RE = /^(stop|unsubscribe|opt[- ]?out|band karo|band kar do|mat bhejo|message mat|nahi chahiye|remove me|hata do)\b/i;
+function isStopMessage(text) {
+  return STOP_RE.test(String(text || '').trim());
+}
 
 function firstName(name) {
   return String(name || '').trim().split(/\s+/)[0] || 'ji';
@@ -118,7 +124,10 @@ function buildDraft({ flow, clinic, patientName, services = [], hours = '09:00 -
     default:
       text = `Namaste ${name} ji, ${c} se bol raha hoon. Main clinic ki team ka assistant hoon. Bataiye, main aapki kya madad kar sakta hoon?`;
   }
-  if (containsBanned(text)) {
+  // Check the TEMPLATE wording only — a clinic legitimately named e.g.
+  // "Best Dental Care" must not block every draft. Names are data, not claims.
+  const templateOnly = text.split(c).join('').split(name).join('');
+  if (containsBanned(templateOnly)) {
     // Should never happen with the templates above; fail safe, never ship it.
     return { text: null, blocked: true, reason: 'Draft contained a banned word/claim — blocked by safety filter.' };
   }
@@ -148,4 +157,5 @@ function isBannedRule(rule) {
   return /discount|coupon|offer|%\s*off/i.test(hay);
 }
 
-module.exports = { classify, buildDraft, containsBanned, priceRangeText, matchService, AUTOMATION_RULES, isBannedRule, STOP_RE };
+module.exports = {
+  isStopMessage, classify, buildDraft, containsBanned, priceRangeText, matchService, AUTOMATION_RULES, isBannedRule, STOP_RE };

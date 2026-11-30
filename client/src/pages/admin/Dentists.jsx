@@ -9,7 +9,6 @@ import {
   Modal,
   PageHeader,
   Avatar,
-  StarRating,
   EmptyState,
   ErrorState,
   useToast,
@@ -32,7 +31,6 @@ export default function Dentists() {
     specialty: '',
     days: '',
     bio: '',
-    rating: 5,
     image: '',
     sharePercent: ''
   });
@@ -60,8 +58,7 @@ export default function Dentists() {
       specialty: '',
       days: 'Mon - Fri, 9:00 AM - 5:00 PM',
       bio: '',
-      rating: 5,
-      image: '',
+        image: '',
       sharePercent: ''
     });
     setModalOpen(true);
@@ -74,7 +71,6 @@ export default function Dentists() {
       specialty: dentist.specialty || '',
       days: dentist.days || '',
       bio: dentist.bio || '',
-      rating: dentist.rating ?? 5,
       image: dentist.image || '',
       sharePercent: dentist.sharePercent ?? ''
     });
@@ -89,7 +85,6 @@ export default function Dentists() {
         specialty: form.specialty,
         days: form.days,
         bio: form.bio,
-        rating: Number(form.rating || 5),
         image: form.image ? String(form.image).slice(0, 500) : null,
         // Consultant payout share — blank = not set (Payouts page shows "Not set")
         sharePercent: form.sharePercent === '' || form.sharePercent === null ? null : Number(form.sharePercent)
@@ -186,8 +181,6 @@ export default function Dentists() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <StarRating value={d.rating} />
-                  <span className="text-xs text-muted-foreground font-medium">({d.rating})</span>
                 </div>
 
                 {d.days && (
@@ -258,24 +251,6 @@ export default function Dentists() {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1">Rating (1 to 5)</label>
-            <div className="flex items-center gap-3">
-              <Input
-                type="number"
-                min="1"
-                max="5"
-                step="0.1"
-                value={form.rating}
-                onChange={(e) => setForm({ ...form, rating: e.target.value })}
-                className="w-24"
-              />
-              <StarRating
-                value={Math.round(form.rating)}
-                onChange={(r) => setForm({ ...form, rating: r })}
-              />
-            </div>
-          </div>
 
           <div>
             <label className="block text-sm font-medium mb-1">Payout Share % (0–100, khali = not set)</label>

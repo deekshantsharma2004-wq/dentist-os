@@ -26,6 +26,7 @@ export default function WhatsApp() {
   const [selectedChatId, setSelectedChatId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState('');
   // Approved-template mode (Meta WhatsApp Business API): templates must be
   // pre-approved by Meta in the clinic's WhatsApp Manager; free-form replies
   // only deliver within the 24-hour customer-service window.
@@ -115,6 +116,7 @@ export default function WhatsApp() {
 
     try {
       setSending(true);
+      setSendError('');
       const result = await api.post('/whatsapp/send', sendBody);
       const newMsg = {
         from: 'clinic',
@@ -131,7 +133,7 @@ export default function WhatsApp() {
         prev.map((c) => (c.id === selectedChat.id ? updatedChat : c))
       );
     } catch (err) {
-      console.error('Error sending WhatsApp message:', err);
+      setSendError(err.message || 'Message could not be sent. Nothing was sent — please retry.');
     } finally {
       setSending(false);
     }
@@ -151,7 +153,7 @@ export default function WhatsApp() {
       </Card>
 
       {/* Two-Pane Card */}
-      <Card className="h-[600px] flex overflow-hidden border shadow-sm">
+      <Card className="h-[70dvh] md:h-[600px] flex flex-col md:flex-row overflow-hidden border shadow-sm">
         {loading ? (
           <div className="p-8 text-center text-muted-foreground w-full flex items-center justify-center">
             Loading WhatsApp conversations...
@@ -163,7 +165,7 @@ export default function WhatsApp() {
         ) : (
           <div className="flex w-full h-full">
             {/* Left Pane - Chat list */}
-            <div className="w-72 border-r flex flex-col bg-muted/10 shrink-0">
+            <div className="w-full md:w-72 max-h-56 md:max-h-none border-b md:border-b-0 md:border-r flex flex-col bg-muted/10 shrink-0">
               <div className="p-4 border-b">
                 <h3 className="font-semibold text-sm">Patient Inbox</h3>
               </div>
@@ -235,7 +237,7 @@ export default function WhatsApp() {
                         {msg.text}
                       </div>
                       <span className="text-[10px] text-muted-foreground mt-1 px-1">
-                        {msg.time}
+                        {msg.time}{msg.status ? ` · ${msg.status === 'simulated' ? 'Simulated — demo, not sent' : msg.status}` : ''}
                       </span>
                     </div>
                   ))}
@@ -301,6 +303,7 @@ export default function WhatsApp() {
                       </Button>
                     </div>
                   )}
+                  {sendError && <p role="alert" className="mt-2 text-sm text-destructive">{sendError}</p>}
                 </form>
               </div>
             ) : (

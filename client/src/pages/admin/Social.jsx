@@ -155,7 +155,7 @@ export default function Social() {
       {loading ? (
         <div className="p-8 text-center text-muted-foreground">Loading posts...</div>
       ) : posts.length === 0 ? (
-        <EmptyState title="No social posts" subtitle="Create your first post to schedule or publish." />
+        <EmptyState title="No social posts" subtitle="Create your first post draft." />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => (

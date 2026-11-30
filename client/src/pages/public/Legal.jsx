@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { usePageMeta } from '../../lib/seo';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Card, CardContent, PageHeader } from '../../components/ui';
@@ -28,6 +29,7 @@ function LegalShell({ title, eyebrow, children, settings }) {
 const Section = ({ title, children }) => <Card><CardContent className="prose prose-sm max-w-none p-6 text-foreground"><h2 className="mt-0 text-lg font-semibold">{title}</h2>{children}</CardContent></Card>;
 
 export default function Legal() {
+  usePageMeta({ title: 'Legal & Policies', description: 'Privacy notice, terms of use, grievance and consent information.', path: '#/privacy' });
   const { pathname } = useLocation();
   const [settings, setSettings] = useState(fallback);
   useEffect(() => { api.get('/settings').then((data) => setSettings({ ...fallback, ...data })).catch(() => {}); }, []);

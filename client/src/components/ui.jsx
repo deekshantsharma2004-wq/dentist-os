@@ -118,6 +118,18 @@ export function Select({ className, children, ...props }) {
 }
 
 export function Modal({ open, onClose, title, children, footer }) {
+  const panelRef = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    // Move focus into the dialog for keyboard/screen-reader users.
+    const t = setTimeout(() => {
+      const first = panelRef.current && panelRef.current.querySelector('input, select, textarea, button');
+      if (first) first.focus();
+    }, 30);
+    return () => { document.removeEventListener('keydown', onKey); clearTimeout(t); };
+  }, [open, onClose]);
   if (!open) return null;
   return (
     <div
@@ -125,12 +137,16 @@ export function Modal({ open, onClose, title, children, footer }) {
       onClick={onClose}
     >
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg bg-card p-4 sm:p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{title}</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground" aria-label="Close">
+          <button onClick={onClose} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Close">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path d="M6 18L18 6M6 6l12 12" />
             </svg>

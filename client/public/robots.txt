@@ -3,6 +3,10 @@
 
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /portal
+Disallow: /intake
 
 # AI search/answer bots — allowed deliberately (search bots, not training opt-out decision)
 User-agent: OAI-SearchBot

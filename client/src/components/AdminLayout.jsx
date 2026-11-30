@@ -47,7 +47,7 @@ const groups = [
     label: 'AUTOMATION',
     items: [
       { to: '/admin/automations', label: 'Automations', roles: ['admin'] },
-      { to: '/admin/ai-assistant', label: 'AI Assistant', roles: ['admin', 'dentist'] },
+      { to: '/admin/ai-assistant', label: 'Clinic Assistant', roles: ['admin', 'dentist'] },
       { to: '/admin/tasks', label: 'Tasks', roles: ['admin', 'front', 'dentist'] }
     ]
   },
@@ -127,14 +127,17 @@ export default function AdminLayout() {
     }
   }
 
-  const logout = () => {
+  const logout = async () => {
+    try { await api.post('/auth/logout', {}); } catch (_) {}
     clearSession();
     applyTenantTheme(null);
     navigate('/admin-login');
   };
 
-  const switchTenant = (e) => {
+  const switchTenant = async (e) => {
     const id = e.target.value ? Number(e.target.value) : null;
+    // Server mode reads viewTenantId from the SERVER session — must tell it.
+    try { await api.put('/auth/view-tenant', { tenantId: id }); } catch (_) {}
     updateSession({ viewTenantId: id });
     setSessionState(getSession());
     // Reload so every module re-fetches with the new tenant scope

@@ -20,7 +20,7 @@ import {
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
 import { downloadCsv } from '../../lib/csv';
-import { Plus, Trash2, Wallet, AlertTriangle, Link2, CalendarClock } from 'lucide-react';
+import { Plus, Trash2, Wallet, AlertTriangle, Link2, CalendarClock, Search } from 'lucide-react';
 
 export default function Invoices() {
   const [invoices, setInvoices] = useState([]);
@@ -30,6 +30,7 @@ export default function Invoices() {
   const [loadError, setLoadError] = useState('');
   const { showToast, toastEl } = useToast();
   const [filter, setFilter] = useState('All');
+  const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
 
   // Form state
@@ -157,12 +158,16 @@ export default function Invoices() {
   const overdueSum = overdueInvoices.reduce((s, i) => s + (Number(i.amount) || 0), 0);
 
   const filteredInvoices = invoices.filter((inv) => {
-    if (filter === 'All') return true;
-    return inv.status === filter;
+    if (filter !== 'All' && inv.status !== filter) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return String(inv.number || '').toLowerCase().includes(q)
+      || getPatientName(inv.patientId).toLowerCase().includes(q)
+      || String(inv.patientName || '').toLowerCase().includes(q);
   });
 
   const pg = usePagination(filteredInvoices, 10);
-  useEffect(() => { pg.setPage(1); }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pg.setPage(1); }, [filter, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tally-import CSV (big-rounds 2026-11-30): Sales vouchers with GST split
   // (CGST/SGST halves). Tally versions differ — CA se column mapping confirm
@@ -242,7 +247,11 @@ export default function Invoices() {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex gap-2 border-b pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b pb-3">
+        <div className="relative mr-2">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input placeholder="Search number or patient…" className="w-64 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
         {['All', 'Paid', 'Pending', 'Overdue'].map((tab) => (
           <button
             key={tab}

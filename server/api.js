@@ -116,11 +116,17 @@ const TABLE_ACCESS = {
   paymentLinks:      { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
   blogPosts:         { read: ['admin', 'dentist'], write: ['admin'], del: ['admin'] },
   auditLogs:         { read: ['admin'], write: [], del: [] },
+  // Staff accounts: generic CRUD must never delete a staff account
+  // (deactivate via PUT /staff/:id instead).
+  staff:            { read: ['admin'], write: ['admin'], del: [] },
   // X-ray vault: clinical images. Front desk may upload/view (scanning at
   // reception), only admin may delete — and delete is soft (clinical record).
   xrayImages:        { read: ['admin', 'dentist', 'front'], write: ['admin', 'dentist', 'front'], del: ['admin'] }
 };
 function roleAllowed(table, action, role) {
+  // Audit log is append-only via logAudit() — never writable via generic CRUD,
+  // not even by super (a forgeable audit trail is no audit trail).
+  if (table === 'auditLogs' && action !== 'read') return false;
   if (role === 'super') return true;
   const a = TABLE_ACCESS[table];
   if (!a) return true; // tenants/staff/legal handled by their own gates
@@ -212,13 +218,39 @@ function sessionOf(req) {
   const s = token && SESSIONS[token];
   if (!s) return null;
   if (Date.now() > s.expiresAt) { delete SESSIONS[token]; return null; }
+  // Revalidate against the live staff record on every request: deactivated or
+  // demoted staff (or a suspended clinic) must lose access NOW, not at expiry.
+  if (s.staff && s.staff.id) {
+    const live = (db.staff || []).find((x) => String(x.id) === String(s.staff.id));
+    if (!live || live.active === false) { delete SESSIONS[token]; return null; }
+    s.staff = { ...s.staff, role: live.role, tenantId: live.tenantId, name: live.name, email: live.email, mustChangePassword: !!live.mustChangePassword };
+    if (live.role !== 'super') {
+      const tn = (db.tenants || []).find((x) => String(x.id) === String(live.tenantId));
+      if (tn && tn.status === 'suspended') { delete SESSIONS[token]; return null; }
+    }
+    // Forced password change: block everything except change-password/me/logout.
+    s.mustChangeBlocked = !!live.mustChangePassword && req.path
+      && !['/auth/change-password', '/auth/me', '/auth/logout'].includes(req.path);
+  }
   return s;
 }
 
 function staff(req) {
   const s = sessionOf(req);
   if (!s || !s.staff) return null;
+  if (s.mustChangeBlocked) return null;
   return s;
+}
+
+// Role gate helper for custom routes (mirrors TABLE_ACCESS intent).
+function requireRole(req, roles) {
+  const s = staff(req);
+  if (!s) return null;
+  if (s.staff.role === 'super') return s;
+  return roles.includes(s.staff.role) ? s : null;
+}
+function roleDeny(res) {
+  return res.status(403).json({ error: 'Your role does not have access to this action. Ask the clinic admin.' });
 }
 
 function tid(req) {
@@ -564,7 +596,10 @@ function clearLoginAttempts(key) {
 }
 
 // Fields a client may never set/overwrite on generic CRUD routes.
-const PROTECTED_FIELDS = ['id', 'created_date', 'created_by', 'tenantId'];
+const PROTECTED_FIELDS = ['id', 'created_date', 'created_by', 'tenantId',
+  'deletedAt', 'deletedBy', 'number', 'paidAt', 'paidVia', 'executions', 'lastRun',
+  // Invoice money is server-computed only (applyInvoiceTax); never client-set.
+  'taxAmount', 'totalAmount', 'gstin'];
 
 function sanitizeBody(body, opts = {}) {
   const out = { ...(body || {}) };
@@ -635,6 +670,22 @@ function statusGuardError(table, existing, body, role) {
   }
   if (table === 'invoices' && existing && changed && cur.toLowerCase() === 'paid' && next.toLowerCase() !== 'paid') {
     return { status: 400, error: 'A paid invoice cannot be moved back to unpaid.' };
+  }
+  if (table === 'invoices' && existing && cur.toLowerCase() === 'paid'
+      && (body.amount !== undefined || body.taxRate !== undefined || body.items !== undefined)) {
+    return { status: 400, error: 'A paid invoice cannot be edited. Issue a credit note to correct it.' };
+  }
+  if (table === 'prescriptions' && existing && cur.toLowerCase() === 'approved' && role !== 'dentist') {
+    const editsClinical = ['medicines', 'dosage', 'notes', 'advice', 'patientId'].some((f) => body[f] !== undefined);
+    if (editsClinical) {
+      return { status: 403, error: 'An approved prescription can only be changed by a dentist.' };
+    }
+  }
+  if (table === 'reviews' && existing && cur.toLowerCase() === 'published' && !['admin', 'super'].includes(role)) {
+    const editsContent = ['text', 'rating', 'name'].some((f) => body[f] !== undefined);
+    if (editsContent) {
+      return { status: 403, error: 'A published review can only be edited by a clinic admin.' };
+    }
   }
   if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
     return { status: 400, error: 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.' };
@@ -759,10 +810,16 @@ router.post('/staff', (req, res) => {
   if (!body.name || !body.email) return res.status(400).json({ error: 'Name and email are required.' });
   if (!['admin', 'dentist', 'front'].includes(body.role)) return res.status(400).json({ error: 'Role must be admin, dentist or front desk.' });
   if (db.staff.some((u) => String(u.email).toLowerCase() === String(body.email).toLowerCase())) return res.status(400).json({ error: 'A staff account with this email already exists.' });
-  const rec = { id: nextId(), tenantId: g.t, name: body.name, email: body.email, role: body.role, active: true, password: body.password || 'ChangeMe@123', mustChangePassword: true, createdAt: new Date().toISOString() };
+  let tempPassword = null;
+  let pw = body.password;
+  if (!pw) { tempPassword = crypto.randomBytes(6).toString('base64url') + '9'; pw = tempPassword; }
+  if (String(pw).length < 10 || String(pw).length > 128) return res.status(400).json({ error: 'Password must be 10–128 characters.' });
+  const rec = { id: nextId(), tenantId: g.t, name: body.name, email: String(body.email).trim().toLowerCase(), role: body.role, active: true, password: pw, mustChangePassword: true, createdAt: new Date().toISOString() };
   db.staff.push(prepareStaffBody(rec)); save();
   logAudit(g.s, 'create', 'staff', rec.id, `Staff added: ${rec.name} (${rec.role})`);
-  res.status(201).json(stripSecrets(rec));
+  const out = stripSecrets(rec);
+  if (tempPassword) out.tempPassword = tempPassword; // shown ONCE to the admin; never stored/logged
+  res.status(201).json(out);
 });
 router.put('/staff/:id', (req, res) => {
   const g = staffManageGate(req, res); if (!g.s) return;
@@ -921,9 +978,11 @@ router.post('/webhooks/whatsapp', (req, res) => {
       if (!from) continue;
       const patient = sc(db.patients, tenant.id).find((p) => p.phone === from);
       const inboundText = incoming.text?.body || '';
-      db.whatsappMessages.push({
+      // Meta retries webhook deliveries — dedupe on provider message id.
+      const alreadyStored = incoming.id && (db.whatsappMessages || []).some((m2) => m2.providerMessageId === incoming.id);
+      if (!alreadyStored) db.whatsappMessages.push({
         id: nextId(), tenantId: tenant.id, patientId: patient?.id || null, phone: from,
-        direction: 'in', type: incoming.type || 'text', text: inboundText,
+        direction: 'in', type: incoming.type || 'text', text: String(inboundText || '').slice(0, 4096),
         providerMessageId: incoming.id || null, status: 'received', createdAt: new Date().toISOString()
       });
       if (/^(stop|unsubscribe|opt[- ]?out|போதும்)$/i.test(String(inboundText).trim())) {
@@ -999,8 +1058,8 @@ function templateRequestError(template) {
 }
 
 router.post('/whatsapp/send', async (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   const { phone, patientId, text, template, category = 'utility' } = req.body || {};
   const normalizedPhone = normalizePhone(phone);
   const templateMode = template !== undefined && template !== null;
@@ -1016,6 +1075,7 @@ router.post('/whatsapp/send', async (req, res) => {
       return res.status(400).json({ error: 'A message or an approved template is required.' });
     }
     if (text.length > 4096) return res.status(400).json({ error: 'Message is too long.' });
+    if (bot.containsBanned(text)) return res.status(400).json({ error: 'Message contains a banned word/claim (painless/best/100%/guarantee/discount/offer). Edit it before sending.' });
   }
   if (!['utility', 'marketing'].includes(category)) return res.status(400).json({ error: 'Invalid message category.' });
   const tenantId = tid(req);
@@ -1094,7 +1154,9 @@ async function deliverWhatsApp({ tenantId, patient, phone, category, payload, jo
   try {
     const response = await fetch(`https://graph.facebook.com/v20.0/${encodeURIComponent(config.phoneNumberId)}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      // Meta Cloud API requires the recipient in `to` (full intl format).
+      body: JSON.stringify({ ...payload, to: '91' + phoneForSend }),
+      signal: AbortSignal.timeout(10000)
     });
     const providerPayload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(providerPayload?.error?.message || 'WhatsApp provider rejected the message.');
@@ -1184,15 +1246,24 @@ function createBotDraft({ tenantId, patient, phone, inboundText, source, flowOve
 }
 
 router.post('/bot/draft', (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   const tenantId = tid(req);
   if (tenantId === null) return res.status(400).json({ error: 'Pick a clinic first.' });
   const phone = normalizePhone(req.body?.phone);
   const text = String(req.body?.text || '').trim();
   if (!phone) return res.status(400).json({ error: 'A valid 10-digit Indian mobile number is required.' });
   if (!text) return res.status(400).json({ error: 'Inbound message text is required.' });
-  if (bot.STOP_RE.test(text)) return res.status(400).json({ error: 'STOP is an opt-out, not a draft. Recorded via webhook consent withdrawal.' });
+  if (bot.STOP_RE.test(text)) {
+    // Manual STOP entry must ALSO record the opt-out (webhook does; this path didn't).
+    const patient0 = sc(db.patients, tenantId).find((p) => p.phone === phone);
+    db.consentLogs = db.consentLogs || [];
+    for (const scope of ['marketing', 'service']) {
+      db.consentLogs.push({ id: nextId(), tenantId, patientId: patient0?.id || null, phone, scope, status: 'withdrawn', consentType: 'whatsapp_opt_out', purpose: 'Patient requested WhatsApp opt-out (recorded by staff)', source: 'manual_entry', withdrawnAt: new Date().toISOString(), capturedAt: new Date().toISOString() });
+    }
+    save();
+    return res.status(400).json({ error: 'STOP recorded as opt-out for this number. No draft created.' });
+  }
   const patient = sc(db.patients, tenantId).find((p) => p.phone === phone);
   const draft = createBotDraft({ tenantId, patient, phone, inboundText: text, source: 'manual' });
   save();
@@ -1200,8 +1271,8 @@ router.post('/bot/draft', (req, res) => {
 });
 
 router.get('/bot/drafts', (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   const status = String(req.query.status || '');
   let rows = sc(db.botDrafts, tid(req));
   if (status) rows = rows.filter((d) => d.status === status);
@@ -1209,19 +1280,25 @@ router.get('/bot/drafts', (req, res) => {
 });
 
 router.get('/bot/logs', (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   res.json(sc(db.botLogs, tid(req)).slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
 });
 
 router.post('/bot/drafts/:id/approve', async (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   const draft = db.botDrafts.find((d) => String(d.id) === String(req.params.id));
   if (!draft) return res.status(404).json({ error: 'Draft not found.' });
   const t = tid(req);
   if (t !== null && String(draft.tenantId) !== String(t)) return res.status(403).json({ error: 'This draft belongs to another clinic.' });
   if (draft.status !== 'pending') return res.status(400).json({ error: `Draft is already ${draft.status}.` });
+  // Separation of duties: medical-escalation drafts need a different approver.
+  if (draft.flow === 'medical-escalation' && draft.createdBy && String(draft.createdBy) === String(s.staff.email || s.staff.name)) {
+    return res.status(403).json({ error: 'A medical-escalation draft must be approved by a different staff member.' });
+  }
+  // Atomic claim BEFORE the network send — double-click / two staff cannot double-send.
+  draft.status = 'sending'; save();
   const edited = typeof req.body?.editedText === 'string' ? req.body.editedText.trim() : '';
   const text = edited || draft.draftText;
   if (!text) return res.status(400).json({ error: 'No draft text to send.' });
@@ -1244,7 +1321,8 @@ router.post('/bot/drafts/:id/approve', async (req, res) => {
     save();
     return res.json({ draft });
   }
-  // Honest failure — draft stays pending so staff can fix config/consent and retry.
+  // Honest failure — restore pending so staff can fix config/consent and retry.
+  draft.status = 'pending';
   draft.sendError = result.reason || result.error || 'send-failed';
   db.botLogs.push({ id: nextId(), tenantId: draft.tenantId, phone: draft.phone, patientId: draft.patientId, flow: draft.flow, inbound: draft.inbound, draftId: draft.id, outcome: `approve-send-failed:${draft.sendError}`, createdAt: draft.decidedAt });
   save();
@@ -1366,7 +1444,10 @@ async function runAutomations({ dryRun = false, limit = JOB_DEFAULT_LIMIT, tenan
       if (def.sendMode === 'internal') {
         if (!dryRun) {
           db.tasks = db.tasks || [];
-          db.tasks.push({ id: nextId(), tenantId, title: `${def.label}: ${clinic} monthly summary taiyaar karo`, status: 'Open', dueDate: today, created_date: new Date().toISOString() });
+          const monthRef = `monthly_report:${today.slice(0, 7)}`;
+          if (!db.tasks.some((x) => String(x.tenantId) === String(tenantId) && x.automationRef === monthRef)) {
+            db.tasks.push({ id: nextId(), tenantId, title: `${def.label}: ${clinic} monthly summary taiyaar karo`, status: 'Open', dueDate: today, automationRef: monthRef, created_date: new Date().toISOString() });
+          }
           rule.executions = (rule.executions || 0) + 1; rule.lastRun = today;
         }
         totals.tasks += 1;
@@ -1544,6 +1625,12 @@ async function runReminderJob({ type = 'all', dryRun = false, days = JOB_DEFAULT
 }
 
 router.post('/jobs/run', async (req, res) => {
+  // Mass sends are admin-only for staff-triggered runs; the scheduler uses CRON_SECRET.
+  const cronOk = process.env.CRON_SECRET && req.headers['x-cron-secret'] === process.env.CRON_SECRET;
+  if (!cronOk) {
+    const s = requireRole(req, ['admin']);
+    if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  }
   const { type = 'all', dryRun = false, days = JOB_DEFAULT_DAYS, limit = JOB_DEFAULT_LIMIT } = req.body || {};
   if (!JOB_TYPES.has(type)) {
     return res.status(400).json({ error: "Unknown job type. Use 'appointment-reminders', 'recall-sends', 'automations' or 'all'." });
@@ -1620,11 +1707,14 @@ function buildEmiSchedule(amount, months, startIso) {
 }
 // Admin appointment guard (audit A6): double-booking + past-date check on the
 // generic appointments routes (public /bookings already had its own check).
-function appointmentCheck(body, excludeId, tenantId) {
+function appointmentCheck(body, excludeId, tenantId, existing) {
   const date = body.date; const time = body.time;
   if (date !== undefined) {
     if (!isIsoDate(date)) return { status: 400, error: 'Invalid date. Use YYYY-MM-DD.' };
-    if (date < istToday()) return { status: 400, error: 'Appointment date is in the past.' };
+    // Editing an OLD appointment (mark Completed, add notes) must not fail on
+    // its past date — only a changed date/time is validated against today.
+    const dateChanged = !existing || existing.date !== date || existing.time !== time;
+    if (dateChanged && date < istToday()) return { status: 400, error: 'Appointment date is in the past.' };
   }
   if (date && time) {
     const conflict = sc(db.appointments, tenantId).some((a) =>
@@ -1681,7 +1771,8 @@ function applyInvoicePlan(body) {
     const months = Number(body.emiMonths);
     if (!EMI_MONTHS_ALLOWED.has(months)) return 'EMI months must be one of 2, 3, 4, 6, 9, 12.';
     body.emiMonths = months;
-    if (body.amount !== undefined) body.emiSchedule = buildEmiSchedule(body.amount, months, body.date);
+    const emiBase = body.totalAmount !== undefined ? body.totalAmount : body.amount;
+    if (emiBase !== undefined) body.emiSchedule = buildEmiSchedule(emiBase, months, body.date);
   } else {
     body.emiMonths = null;
     body.emiSchedule = [];
@@ -1781,7 +1872,7 @@ TABLES.forEach((t) => {
     const includeDeleted = req.query.includeDeleted === '1' && ['admin', 'super'].includes(s.staff.role);
     const item = sc(db[t], tid(req), includeDeleted).find((x) => String(x.id) === req.params.id);
     if (!item) return res.status(404).json({ error: 'Not found' });
-    res.json(t === 'staff' ? stripSecrets(item) : item);
+    res.json(t === 'staff' ? stripSecrets(item) : (t === 'tenants' ? safeTenant(item) : item));
   });
 
   router.post('/' + t, (req, res) => {
@@ -1842,9 +1933,12 @@ TABLES.forEach((t) => {
       if (aErr) return res.status(aErr.status).json({ error: aErr.error });
     }
     if (t === 'invoices') {
+      if (body.amount === undefined || body.amount === null || body.amount === '') {
+        return res.status(400).json({ error: 'Invoice amount is required.' });
+      }
       const tErr = applyInvoiceTax(body, tid(req), null);
       if (tErr) return res.status(400).json({ error: tErr });
-      if (!body.number) body.number = nextInvoiceNumber(tid(req));
+      body.number = nextInvoiceNumber(tid(req)); // server-issued only, never client-chosen
     }
     const stamp = TENANT_TABLES.has(t) ? { tenantId: tid(req) || PUBLIC_TENANT } : {};
     const item = { id: nextId(), created_date: new Date().toISOString(), ...stamp, ...body };
@@ -1914,7 +2008,7 @@ TABLES.forEach((t) => {
       body.phone = np;
     }
     if (t === 'appointments') {
-      const aErr = appointmentCheck({ ...arr[i], ...body }, arr[i].id, tid(req));
+      const aErr = appointmentCheck({ ...arr[i], ...body }, arr[i].id, tid(req), arr[i]);
       if (aErr) return res.status(aErr.status).json({ error: aErr.error });
     }
     if (t === 'invoices' && (body.amount !== undefined || body.taxRate !== undefined)) {
@@ -1924,7 +2018,7 @@ TABLES.forEach((t) => {
     arr[i] = { ...arr[i], ...body };
     logAudit(s, 'update', t, arr[i].id, `${t} #${arr[i].id} updated`);
     save();
-    res.json(t === 'staff' ? stripSecrets(arr[i]) : arr[i]);
+    res.json(t === 'staff' ? stripSecrets(arr[i]) : (t === 'tenants' ? safeTenant(arr[i]) : arr[i]));
   });
 
   router.delete('/' + t + '/:id', (req, res) => {
@@ -2013,11 +2107,25 @@ router.get('/settings/mine', (req, res) => {
 
 // /settings is ALWAYS the public website (PUBLIC_TENANT) — staff sessions must
 // not change what the public site shows. Staff pages use /settings/mine.
-router.get('/settings', (req, res) => res.json(tenantSettings(PUBLIC_TENANT)));
+// Public settings: allowlisted view only — never leak monthly actuals, goals,
+// GSTIN/billing or legal profiles to unauthenticated visitors.
+function publicSettingsView(st) {
+  if (!st) return {};
+  const keep = ['clinicName', 'tagline', 'phone', 'email', 'address', 'city', 'hours', 'timings',
+    'services', 'faqs', 'heroTitle', 'heroSubtitle', 'heroImage', 'aboutText', 'offersText',
+    'announcement', 'logoIcon', 'logoText1', 'logoText2', 'brandColor', 'brandTheme',
+    'dentistPhoto', 'galleryImages', 'bookingTimings', 'socialLinks', 'mapUrl', 'whatsappNumber',
+    'emergencyPhone', 'closedDays', 'slotMinutes', '_version'];
+  const out = {};
+  for (const k of keep) if (st[k] !== undefined) out[k] = st[k];
+  return out;
+}
+router.get('/settings', (req, res) => res.json(publicSettingsView(tenantSettings(PUBLIC_TENANT))));
 router.put('/settings', (req, res) => {
-  const s = staff(req);
-  if (!s) return res.status(401).json({ error: 'Please sign in.' });
-  const t = tid(req) ?? 1;
+  const s = requireRole(req, ['admin']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null || t === undefined) return res.status(400).json({ error: 'Pick a clinic first.' });
   const patch = { ...(req.body || {}) };
   if (patch.billingProfile !== undefined) {
     const billing = validateBillingProfile(patch.billingProfile);
@@ -2067,27 +2175,32 @@ router.get('/dashboard', (req, res) => {
     .map((a) => ({ ...a, patientName: pName(a.patientId), dentistName: dName(a.dentistId) }));
 
   const isPaid = (i) => String(i.status || '').toLowerCase() === 'paid';
+  const invTotal = (i) => Number(i.totalAmount ?? i.amount ?? 0);
   const revenueThisMonth = S(db.invoices)
     .filter((i) => isPaid(i) && String(i.date || '').startsWith(month))
-    .reduce((s2, i) => s2 + (i.amount || 0), 0);
+    .reduce((s2, i) => s2 + invTotal(i), 0);
 
   const pendingInvoices = S(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'pending');
-  const pendingInvoicesAmount = pendingInvoices.reduce((s2, i) => s2 + (i.amount || 0), 0);
+  const pendingInvoicesAmount = pendingInvoices.reduce((s2, i) => s2 + invTotal(i), 0);
 
   const dailySummary = {
     date: today,
     revenueToday: S(db.invoices)
       .filter((i) => isPaid(i) && i.date === today)
-      .reduce((s2, i) => s2 + (i.amount || 0), 0),
+      .reduce((s2, i) => s2 + invTotal(i), 0),
     completedVisits: appointmentsToday.filter((a) => a.status === 'Completed').length,
     appointmentsToday: appointmentsToday.length
   };
 
+  // Goals progress is computed from real records this month — manual counters
+  // in settings.monthly are NO LONGER added (they double-counted and could
+  // show progress no patient/invoice record backs).
+  const inMonth = (d) => String(d || '').startsWith(month);
   const goals = [
-    { key: 'revenue', label: 'Revenue', current: revenueThisMonth + ((tenantSettings(t).monthly || {}).revenue || 0), target: (tenantSettings(t).goals || {}).revenue, unit: '₹' },
-    { key: 'newPatients', label: 'New Patients', current: (tenantSettings(t).monthly || {}).newPatients || 0, target: (tenantSettings(t).goals || {}).newPatients, unit: '' },
-    { key: 'treatments', label: 'Treatments Completed', current: (tenantSettings(t).monthly || {}).treatments || 0, target: (tenantSettings(t).goals || {}).treatments, unit: '' },
-    { key: 'reviews', label: 'Reviews Collected', current: (tenantSettings(t).monthly || {}).reviews || 0, target: (tenantSettings(t).goals || {}).reviews, unit: '' }
+    { key: 'revenue', label: 'Revenue', current: revenueThisMonth, target: (tenantSettings(t).goals || {}).revenue, unit: '₹' },
+    { key: 'newPatients', label: 'New Patients', current: S(db.patients).filter((x) => inMonth(String(x.created_date || x.createdAt || '').slice(0, 10))).length, target: (tenantSettings(t).goals || {}).newPatients, unit: '' },
+    { key: 'treatments', label: 'Treatments Completed', current: S(db.appointments).filter((x) => x.status === 'Completed' && inMonth(x.date)).length, target: (tenantSettings(t).goals || {}).treatments, unit: '' },
+    { key: 'reviews', label: 'Reviews Collected', current: S(db.reviews).filter((x) => String(x.status || '').toLowerCase() === 'published' && inMonth(String(x.created_date || x.createdAt || '').slice(0, 10))).length, target: (tenantSettings(t).goals || {}).reviews, unit: '' }
   ];
 
   // Last 6 calendar months keyed properly (no 30-day-step month skipping).
@@ -2445,7 +2558,7 @@ router.post('/portal/otp/request', async (req, res) => {
   }
 
   const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === phone);
-  if (!patient) return res.status(404).json({ error: 'No account found with this phone number. Please register.' });
+  if (!patient) return res.json({ ok: true, message: 'If this number is registered, a code has been sent.' }); // uniform: no patient-list enumeration
 
   const code = String(crypto.randomInt(100000, 1000000)); // 6-digit, crypto-random
 
@@ -2513,7 +2626,7 @@ router.post('/portal/otp/verify', (req, res) => {
   otpClearRates(phone, req.ip || 'unknown');
 
   const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === phone);
-  if (!patient) return res.status(404).json({ error: 'No account found with this phone number. Please register.' });
+  if (!patient) return res.json({ ok: true, message: 'If this number is registered, a code has been sent.' }); // uniform: no patient-list enumeration
   res.json(portalPayload(patient));
 });
 
@@ -2527,6 +2640,12 @@ router.post('/portal/login', (_req, res) => {
 // via OTP before any records are shown (the client drives them to the verify
 // step automatically).
 router.post('/portal/register', (req, res) => {
+  if (publicRateLimited(req, 'portal-register', 10)) {
+    return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+  }
+  if (publicRateLimited(req, 'portal-register', 10)) {
+    return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
+  }
   const { name, phone, email, age, gender } = req.body || {};
   if (!name || !phone) return res.status(400).json({ error: 'Name and phone are required.' });
   const normalizedPhone = normalizePhone(phone);
@@ -2537,7 +2656,7 @@ router.post('/portal/register', (req, res) => {
   const patient = {
     id: nextId(), tenantId: PUBLIC_TENANT, name: String(name).slice(0, 80),
     phone: normalizedPhone, email: String(email || '').slice(0, 120),
-    age: age === undefined || age === null || age === '' ? null : Number(age) || null,
+    age: (() => { const a = Number(age); return Number.isFinite(a) && a >= 0 && a <= 120 ? a : null; })(),
     gender: gender || '', lastVisit: istToday(), status: 'Active', notes: ''
   };
   db.patients.push(patient);
@@ -2558,7 +2677,8 @@ function razorpayConfigFor(tenantId) {
 }
 
 router.post('/invoices/:id/payment-link', async (req, res) => {
-  const s = staff(req);
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
   if (!s) return res.status(401).json({ error: 'Please sign in.' });
   const t = tid(req);
   if (t === null) return res.status(400).json({ error: 'Pick a clinic first.' });
@@ -2576,7 +2696,7 @@ router.post('/invoices/:id/payment-link', async (req, res) => {
     const Razorpay = require('razorpay');
     const rzp = new Razorpay({ key_id: cfg.keyId, key_secret: cfg.keySecret });
     const link = await rzp.paymentLink.create({
-      amount: Math.round(Number(invoice.amount) * 100), // paise
+      amount: Math.round(Number(invoice.totalAmount ?? invoice.amount) * 100), // paise
       currency: 'INR',
       description: `Invoice ${invoice.number || invoice.id} — ${String(invoice.items || 'dental treatment').slice(0, 100)}`,
       customer: {
@@ -2629,9 +2749,18 @@ router.post('/webhooks/razorpay', (req, res) => {
     const invoice = invoiceId ? sc(db.invoices, tenant.id).find((x) => String(x.id) === String(invoiceId)) : null;
     if (linkRec) { linkRec.status = 'paid'; linkRec.paidAt = new Date().toISOString(); }
     if (invoice && String(invoice.status || '').toLowerCase() !== 'paid') {
-      invoice.status = 'Paid';
-      invoice.paidVia = 'Razorpay';
-      invoice.paidAt = new Date().toISOString();
+      // Verify the paid amount matches the invoice total (paise) — a partial
+      // or wrong-amount payment must never silently mark the invoice Paid.
+      const paidPaise = Number(entity.amount_paid ?? entity.amount ?? 0);
+      const expectedPaise = Math.round(Number(invoice.totalAmount ?? invoice.amount ?? 0) * 100);
+      if (paidPaise > 0 && expectedPaise > 0 && paidPaise < expectedPaise) {
+        invoice.paymentNote = `Razorpay paid ₹${(paidPaise / 100).toFixed(2)} of ₹${(expectedPaise / 100).toFixed(2)} — partial, verify before marking paid`;
+        if (linkRec) linkRec.status = 'partial';
+      } else {
+        invoice.status = 'Paid';
+        invoice.paidVia = 'Razorpay';
+        invoice.paidAt = new Date().toISOString();
+      }
     }
     if (linkRec || invoice) save();
   }
@@ -2670,13 +2799,22 @@ router.post('/intake', (req, res) => {
     };
     db.patients.push(patient);
   }
-  patient.allergies = submission.allergies;
-  patient.medicalHistory = submission.medicalHistory;
-  patient.chiefComplaint = submission.chiefComplaint;
-  patient.intakeCompletedAt = submission.createdAt;
+  // Identity safety: an unauthenticated form must NEVER overwrite an existing
+  // patient's medical record or write consent in their name. New patients get
+  // the fields; existing patients keep theirs — staff review the submission
+  // (Intake Admin) and merge manually after verifying identity at the clinic.
+  const isNewPatient = !patient.intakeCompletedAt && !patient.allergies && !patient.medicalHistory;
+  if (isNewPatient) {
+    patient.allergies = submission.allergies;
+    patient.medicalHistory = submission.medicalHistory;
+    patient.chiefComplaint = submission.chiefComplaint;
+    patient.intakeCompletedAt = submission.createdAt;
+  } else {
+    submission.needsStaffReview = true;
+  }
   submission.patientId = patient.id;
   db.consentLogs = db.consentLogs || [];
-  db.consentLogs.push({
+  if (isNewPatient) db.consentLogs.push({
     id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient.id,
     scope: 'service', consentType: 'intake_privacy_notice', purpose: 'Online intake form before visit',
     policyVersion: BOOKING_CONSENT_VERSION, source: 'public_intake', capturedAt: submission.createdAt
@@ -2795,5 +2933,115 @@ router.post('/missed-calls/:id/callback-task', (req, res) => {
   save();
   res.json({ ok: true, task: { id: task.id, title: task.title, status: task.status } });
 });
+
+
+// ---- Launch ops: CSV patient import (paper/old-software migration) ----
+// POST /import/patients { csv: "name,phone,email,age,gender\n...", dryRun: true|false }
+// Dedupes by normalized phone. Dry-run returns a report without writing.
+router.post('/import/patients', (req, res) => {
+  const s = requireRole(req, ['admin']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null || t === undefined) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const csv = String((req.body || {}).csv || '');
+  const dryRun = (req.body || {}).dryRun !== false;
+  if (!csv.trim()) return res.status(400).json({ error: 'CSV text is required. Columns: name,phone,email,age,gender' });
+  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return res.status(400).json({ error: 'CSV needs a header row plus at least one patient row.' });
+  const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+  const ci = (n) => header.indexOf(n);
+  if (ci('name') < 0 || ci('phone') < 0) return res.status(400).json({ error: 'CSV header must include name and phone columns.' });
+  const existingPhones = new Set(sc(db.patients, t).map((x) => x.phone));
+  const report = { total: 0, created: 0, skippedDuplicate: 0, invalid: [] };
+  const toCreate = [];
+  for (const line of lines.slice(1)) {
+    report.total += 1;
+    const cells = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    const name = cells[ci('name')] || '';
+    const phone = normalizePhone(cells[ci('phone')] || '');
+    if (!name || !phone) { report.invalid.push(line.slice(0, 120)); continue; }
+    if (existingPhones.has(phone)) { report.skippedDuplicate += 1; continue; }
+    existingPhones.add(phone);
+    const ageN = Number(cells[ci('age')]);
+    toCreate.push({
+      id: nextId(), tenantId: t, name: name.slice(0, 80), phone,
+      email: ci('email') >= 0 ? String(cells[ci('email')] || '').slice(0, 120) : '',
+      age: Number.isFinite(ageN) && ageN >= 0 && ageN <= 120 ? ageN : null,
+      gender: ci('gender') >= 0 ? String(cells[ci('gender')] || '').slice(0, 20) : '',
+      status: 'Active', notes: 'Imported via CSV', created_date: new Date().toISOString()
+    });
+    report.created += 1;
+  }
+  if (!dryRun) {
+    toCreate.forEach((x) => db.patients.push(x));
+    logAudit(s, 'import', 'patients', null, `CSV import: ${report.created} patients created, ${report.skippedDuplicate} duplicates skipped`);
+    save();
+  }
+  res.json({ dryRun, ...report });
+});
+
+// ---- Credit note: correct a Paid invoice without editing it (D5) ----
+router.post('/invoices/:id/credit-note', (req, res) => {
+  const s = requireRole(req, ['admin', 'front']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  const inv = sc(db.invoices, t).find((x) => String(x.id) === String(req.params.id));
+  if (!inv) return res.status(404).json({ error: 'Invoice not found.' });
+  const reason = String((req.body || {}).reason || '').slice(0, 500);
+  if (!reason) return res.status(400).json({ error: 'A reason is required for a credit note.' });
+  const cn = {
+    id: nextId(), tenantId: t, number: nextInvoiceNumber(t), patientId: inv.patientId,
+    patientName: inv.patientName, date: istToday(), type: 'credit-note', creditFor: inv.number || inv.id,
+    amount: -Math.abs(Number(inv.amount || 0)), taxRate: inv.taxRate || 0,
+    taxAmount: -Math.abs(Number(inv.taxAmount || 0)), totalAmount: -Math.abs(Number(inv.totalAmount ?? inv.amount ?? 0)),
+    status: 'Credit Note', reason, created_date: new Date().toISOString()
+  };
+  db.invoices.push(cn);
+  logAudit(s, 'create', 'invoices', cn.id, `Credit note ${cn.number} for invoice ${inv.number || inv.id}: ${reason}`);
+  save();
+  res.status(201).json(cn);
+});
+
+// ---- Patient merge: fix duplicate records from a wrong digit (D4) ----
+router.post('/patients/merge', (req, res) => {
+  const s = requireRole(req, ['admin']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  const { fromId, toId } = req.body || {};
+  if (!fromId || !toId || String(fromId) === String(toId)) return res.status(400).json({ error: 'fromId and toId (different patients) are required.' });
+  const from = sc(db.patients, t, true).find((x) => String(x.id) === String(fromId));
+  const to = sc(db.patients, t, true).find((x) => String(x.id) === String(toId));
+  if (!from || !to) return res.status(404).json({ error: 'Patient not found.' });
+  let relinked = 0;
+  for (const table of ['appointments', 'invoices', 'prescriptions', 'clinicalNotes', 'labCases', 'consents', 'estimates', 'treatmentPlans', 'xrayImages', 'intakeSubmissions']) {
+    for (const rec of (db[table] || [])) {
+      if (String(rec.patientId) === String(from.id) && String(rec.tenantId || PUBLIC_TENANT) === String(t)) { rec.patientId = to.id; relinked += 1; }
+    }
+  }
+  // Keep the fuller medical info on the surviving record; never blank it out.
+  for (const f of ['allergies', 'medicalHistory', 'email', 'age', 'gender']) {
+    if (!to[f] && from[f]) to[f] = from[f];
+  }
+  from.deletedAt = new Date().toISOString();
+  from.mergedInto = to.id;
+  logAudit(s, 'merge', 'patients', to.id, `Patient ${from.id} merged into ${to.id}; ${relinked} records re-linked`);
+  save();
+  res.json({ ok: true, relinked });
+});
+
+// ---- Full clinic data export (JSON) for backup/migration (D3) ----
+router.get('/export/clinic', (req, res) => {
+  const s = requireRole(req, ['admin']);
+  if (!s) return staff(req) ? roleDeny(res) : res.status(401).json({ error: 'Please sign in.' });
+  const t = tid(req);
+  if (t === null || t === undefined) return res.status(400).json({ error: 'Pick a clinic first.' });
+  const out = { exportedAt: new Date().toISOString(), tenantId: t };
+  for (const table of TENANT_TABLES) out[table] = sc(db[table] || [], t, true);
+  out.settings = tenantSettings(t);
+  logAudit(s, 'export', 'clinic', t, 'Full clinic data exported (JSON)');
+  res.json(out);
+});
+
+router.get('/health', (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 module.exports = { router, runReminderJob };

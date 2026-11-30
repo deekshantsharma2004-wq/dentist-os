@@ -176,10 +176,11 @@ export default function ToothChart() {
                       key={t}
                       type="button"
                       onClick={() => handleToothClick(t)}
-                      className={`w-9 h-9 rounded-md text-xs font-medium flex items-center justify-center transition-transform hover:scale-105 ${getToothClass(
+                      className={`min-w-[44px] min-h-[44px] rounded-md text-xs font-medium flex items-center justify-center transition-transform hover:scale-105 ${getToothClass(
                         t
                       )}`}
                       title={`Tooth ${t}: ${toothMap[t] || 'healthy'}`}
+                      aria-label={`Tooth ${t}, ${toothMap[t] || 'healthy'}`}
                     >
                       {t}
                     </button>

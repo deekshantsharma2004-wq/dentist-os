@@ -75,6 +75,9 @@ export function setClinicSchema(settings) {
       ...(typeof s.price === 'number' ? { price: String(s.price), priceCurrency: 'INR' } : {})
     }))
   };
+  // Remove the static demo JSON-LD from index.html so a personalized clinic
+  // never ships two conflicting Dentist entities.
+  document.head.querySelectorAll('script[type="application/ld+json"]:not(#clinic-schema):not(#clinic-faq-schema)').forEach((n) => n.remove());
   let el = document.head.querySelector('script#clinic-schema');
   if (!el) { el = document.createElement('script'); el.type = 'application/ld+json'; el.id = 'clinic-schema'; document.head.appendChild(el); }
   el.textContent = JSON.stringify(dentist);

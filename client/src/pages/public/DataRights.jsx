@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
+import { usePageMeta } from '../../lib/seo';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { Button, Card, CardContent, Input, PageHeader, Select, Textarea } from '../../components/ui';
 
 export default function DataRights() {
+  usePageMeta({ title: 'Your Data Rights', description: 'Request access, correction or deletion of your personal data.', path: '#/data-rights' });
   const [form, setForm] = useState({ name: '', email: '', phone: '', type: 'access', details: '' });
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');

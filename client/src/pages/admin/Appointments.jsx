@@ -21,13 +21,14 @@ import {
   Pagination,
 } from '../../components/ui';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
-import { Plus, Calendar, Trash2 } from 'lucide-react';
+import { Plus, Calendar, Trash2, Search } from 'lucide-react';
 
 const STATUS_OPTIONS = ['Scheduled', 'Confirmed', 'In Progress', 'Completed', 'Cancelled', 'No-Show'];
 const TIME_SLOTS = ['09:00', '09:45', '10:30', '11:15', '12:00', '14:00', '14:45', '15:30', '16:15', '17:00', '17:45'];
 
 export default function Appointments() {
   const [appointments, setAppointments] = useState([]);
+  const [search, setSearch] = useState('');
   const [patients, setPatients] = useState([]);
   const [dentists, setDentists] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -163,8 +164,17 @@ export default function Appointments() {
     return d ? d.name : '—';
   };
 
+  const visibleAppointments = appointments.filter((a) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    const pat = getPatient(a.patientId);
+    return (a.patientName || pat?.name || '').toLowerCase().includes(q)
+      || (pat?.phone || '').includes(search.trim())
+      || String(a.treatment || a.service || '').toLowerCase().includes(q);
+  });
+
   // Group appointments by date (sorted desc)
-  const groupedByDate = appointments.reduce((acc, appt) => {
+  const groupedByDate = visibleAppointments.reduce((acc, appt) => {
     const d = appt.date || 'Unscheduled';
     if (!acc[d]) acc[d] = [];
     acc[d].push(appt);
@@ -186,9 +196,15 @@ export default function Appointments() {
         title="Appointments"
         subtitle={`${appointments.length} appointments • ${formatDate(todayISO())}`}
         actions={
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Search by name or phone…" className="w-64 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
           <Button variant="primary" onClick={openNewModal}>
             <Plus className="h-4 w-4 mr-1" /> New Appointment
           </Button>
+          </div>
         }
       />
 

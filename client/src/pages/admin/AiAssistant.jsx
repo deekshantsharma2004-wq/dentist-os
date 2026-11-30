@@ -26,7 +26,7 @@ export default function AiAssistant() {
     {
       id: 1,
       sender: 'assistant',
-      text: 'Hello! I am your DentOS AI Assistant. Ask me about today\'s schedule, monthly summary, pending reviews, or stock alerts.',
+      text: 'Hello! I am your DentOS Clinic Assistant (quick answers). Ask me about today\'s schedule, monthly summary, pending reviews, or stock alerts.',
       time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
     }
   ]);
@@ -164,7 +164,7 @@ export default function AiAssistant() {
                 {msg.sender === 'assistant' && (
                   <div className="flex items-center gap-1.5 mb-1 text-xs font-semibold text-primary">
                     <Bot className="h-3.5 w-3.5" />
-                    <span>AI Assistant</span>
+                    <span>Clinic Assistant (quick answers)</span>
                   </div>
                 )}
                 {msg.text}

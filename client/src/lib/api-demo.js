@@ -5,7 +5,7 @@
 // clinics and can switch the active tenant. Public routes always serve tenant 1
 // (SmileCraft), the clinic that owns the public website.
 import dbSeed from './demoData.json';
-import { getSession } from './auth';
+import { getSession, setSession } from './auth';
 import { PUBLIC_TENANT_ID as PUBLIC_TENANT } from './tenant';
 
 const LS_KEY = 'dentos-demo-db-v17'; // bumped 2026-11-30: UX fix round — 3 seed blog articles published; re-seed also clears any stale tenant-4 settings saved before the branded round
@@ -120,7 +120,9 @@ const BOOKING_SLOTS = ['09:00', '09:45', '10:30', '11:15', '12:00', '14:00', '14
 const TOOTH_STATES = new Set(['healthy', 'filled', 'crowned', 'rootcanal', 'implant', 'extracted']);
 const INACTIVE_APPT = new Set(['cancelled', 'no-show', 'no show']);
 const BOOKING_CONSENT_VERSION = '2026-09-06';
-const PROTECTED_FIELDS = ['id', 'created_date', 'created_by', 'tenantId'];
+const PROTECTED_FIELDS = ['id', 'created_date', 'created_by', 'tenantId',
+  'deletedAt', 'deletedBy', 'number', 'paidAt', 'paidVia', 'executions', 'lastRun',
+  'taxAmount', 'totalAmount', 'gstin'];
 
 function sanitizeBody(body, opts = {}) {
   const out = { ...(body || {}) };
@@ -183,6 +185,19 @@ function statusGuardError(table, existing, body, role) {
   if (table === 'recall' && changed && next.toLowerCase() === 'sent') {
     return err(400, 'A recall cannot be marked Sent directly. Create a reminder draft instead; it becomes Sent only after approval and an actual send.');
   }
+
+  if (table === 'invoices' && existing && cur.toLowerCase() === 'paid'
+      && (body.amount !== undefined || body.taxRate !== undefined || body.items !== undefined)) {
+    return { status: 400, error: 'A paid invoice cannot be edited. Issue a credit note to correct it.' };
+  }
+  if (table === 'prescriptions' && existing && cur.toLowerCase() === 'approved' && role !== 'dentist') {
+    const editsClinical = ['medicines', 'dosage', 'notes', 'advice', 'patientId'].some((f) => body[f] !== undefined);
+    if (editsClinical) return { status: 403, error: 'An approved prescription can only be changed by a dentist.' };
+  }
+  if (table === 'reviews' && existing && cur.toLowerCase() === 'published' && !['admin', 'super'].includes(role)) {
+    const editsContent = ['text', 'rating', 'name'].some((f) => body[f] !== undefined);
+    if (editsContent) return { status: 403, error: 'A published review can only be edited by a clinic admin.' };
+  }
   return null;
 }
 
@@ -239,6 +254,7 @@ const TABLES = [
 const TENANT_TABLES = new Set(TABLES.filter((t) => t !== 'tenants' && t !== 'staff'));
 for (const t of TABLES) db[t] = db[t] || []; // new tables on old localStorage db
 const SUPER_TABLES = new Set(['tenants']); // staff: admin manages own clinic (gate below)
+const COMPLIANCE_TABLES = new Set(['legalRequests', 'securityIncidents']); // admin/super only (mirrors server)
 const PUBLIC_TABLES = new Set(['dentists', 'reviews']); // readable without a session
 
 // ---- Role matrix (audit S3, 2026-11-30) — mirrors server/api.js ----
@@ -270,9 +286,11 @@ const TABLE_ACCESS = {
   paymentLinks:      { read: ['admin', 'front'], write: ['admin', 'front'], del: ['admin'] },
   blogPosts:         { read: ['admin', 'dentist'], write: ['admin'], del: ['admin'] },
   auditLogs:         { read: ['admin'], write: [], del: [] },
+  staff:             { read: ['admin'], write: ['admin'], del: [] },
   xrayImages:        { read: ['admin', 'dentist', 'front'], write: ['admin', 'dentist', 'front'], del: ['admin'] }
 };
 function roleAllowed(table, action, role) {
+  if (table === 'auditLogs' && action !== 'read') return false;
   if (role === 'super') return true;
   const a = TABLE_ACCESS[table];
   if (!a) return true;
@@ -649,7 +667,10 @@ function login(body) {
     (u) => String(u.email).toLowerCase() === String(email || '').trim().toLowerCase()
   );
   if (!user || !password || user.password !== password) throw err(401, 'Invalid email or password.');
-  const tenant = db.tenants.find((t) => t.id === user.tenantId) || null;
+  if (user.active === false) throw err(403, 'This account has been deactivated. Ask the clinic admin.');
+  const tenantRaw = db.tenants.find((t) => t.id === user.tenantId) || null;
+  if (tenantRaw && tenantRaw.status === 'suspended' && user.role !== 'super') throw err(403, 'This clinic account is suspended.');
+  const tenant = tenantRaw ? { ...clone(tenantRaw), integrations: maskIntegrations(tenantRaw.integrations) } : null;
   // Demo mode never forces a password change (one-click demo); server mode does.
   return { staff: stripSecrets(user), tenant, mustChangePassword: false, expiresAt: Date.now() + 12 * 60 * 60 * 1000 };
 }
@@ -659,7 +680,7 @@ function changePassword(body) {
   const s = getSession();
   const user = s && db.staff.find((u) => String(u.id) === String(s.staff.id));
   if (!user) throw err(401, 'Please sign in.');
-  if (!newPassword || String(newPassword).length < 8) throw err(400, 'New password must be at least 8 characters.');
+  if (!newPassword || String(newPassword).length < 10 || String(newPassword).length > 128) throw err(400, 'New password must be 10–128 characters.');
   if (user.password !== currentPassword) throw err(401, 'Current password is incorrect.');
   user.password = String(newPassword);
   user.mustChangePassword = false;
@@ -689,17 +710,19 @@ function getDashboard() {
     .map((a) => ({ ...a, patientName: pName(a.patientId, t), dentistName: dName(a.dentistId, t) }));
 
   const isPaid = (i) => String(i.status || '').toLowerCase() === 'paid';
+  const invTotal = (i) => Number(i.totalAmount ?? i.amount ?? 0);
   const revenueThisMonth = S(db.invoices)
     .filter((i) => isPaid(i) && String(i.date || '').startsWith(month))
-    .reduce((s, i) => s + (i.amount || 0), 0);
+    .reduce((s, i) => s + invTotal(i), 0);
 
   const pendingInvoices = S(db.invoices).filter((i) => String(i.status || '').toLowerCase() === 'pending');
 
+  const inMonth = (d) => String(d || '').startsWith(month);
   const goals = [
-    { key: 'revenue', label: 'Revenue', current: revenueThisMonth + ((tenantSettings(t).monthly || {}).revenue || 0), target: (tenantSettings(t).goals || {}).revenue, unit: '₹' },
-    { key: 'newPatients', label: 'New Patients', current: (tenantSettings(t).monthly || {}).newPatients || 0, target: (tenantSettings(t).goals || {}).newPatients, unit: '' },
-    { key: 'treatments', label: 'Treatments Completed', current: (tenantSettings(t).monthly || {}).treatments || 0, target: (tenantSettings(t).goals || {}).treatments, unit: '' },
-    { key: 'reviews', label: 'Reviews Collected', current: (tenantSettings(t).monthly || {}).reviews || 0, target: (tenantSettings(t).goals || {}).reviews, unit: '' }
+    { key: 'revenue', label: 'Revenue', current: revenueThisMonth, target: (tenantSettings(t).goals || {}).revenue, unit: '₹' },
+    { key: 'newPatients', label: 'New Patients', current: S(db.patients).filter((x) => inMonth(String(x.created_date || x.createdAt || '').slice(0, 10))).length, target: (tenantSettings(t).goals || {}).newPatients, unit: '' },
+    { key: 'treatments', label: 'Treatments Completed', current: S(db.appointments).filter((x) => x.status === 'Completed' && inMonth(x.date)).length, target: (tenantSettings(t).goals || {}).treatments, unit: '' },
+    { key: 'reviews', label: 'Reviews Collected', current: S(db.reviews).filter((x) => String(x.status || '').toLowerCase() === 'published' && inMonth(String(x.created_date || x.createdAt || '').slice(0, 10))).length, target: (tenantSettings(t).goals || {}).reviews, unit: '' }
   ];
 
   const trend = {};
@@ -708,7 +731,7 @@ function getDashboard() {
     .filter((i) => isPaid(i))
     .forEach((i) => {
       const k = String(i.date || '').slice(0, 7);
-      if (trend[k] !== undefined) trend[k] += i.amount || 0;
+      if (trend[k] !== undefined) trend[k] += Number(i.totalAmount ?? i.amount ?? 0);
     });
   const revenueTrend = lastMonths(6).map((m) => ({ month: m.label, total: trend[m.key] }));
 
@@ -895,7 +918,7 @@ function portalOtpRequest(body) {
     throw err(429, 'A code was just sent. Please wait before requesting another one.');
   }
   const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === phone);
-  if (!patient) throw err(404, 'No account found with this phone number. Please register.');
+  if (!patient) return { ok: true, message: 'If this number is registered, a code has been sent.' }; // uniform: no enumeration
   const code = String(Math.floor(100000 + Math.random() * 900000));
   PORTAL_OTPS[phone] = { code, expiresAt: Date.now() + OTP_TTL_MS, attempts: 0, sentAt: Date.now() };
   return {
@@ -903,7 +926,7 @@ function portalOtpRequest(body) {
     channel: 'demo',
     expiresInSec: Math.round(OTP_TTL_MS / 1000),
     resendInSec: Math.round(OTP_RESEND_MS / 1000),
-    demoCode: code
+    devCode: code
   };
 }
 
@@ -1046,6 +1069,16 @@ function routeGet(path) {
     const st = staff();
     return { staff: st.staff, tenant: st.tenant || null, viewTenantId: st.viewTenantId || null };
   }
+  if (p === '/export/clinic') {
+    const st = staff();
+    if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
+    const t = tid();
+    if (t === null || t === undefined) throw err(400, 'Pick a clinic first.');
+    const out = { exportedAt: new Date().toISOString(), tenantId: t };
+    for (const table of TENANT_TABLES) out[table] = clone(sc(db[table] || [], t, true));
+    out.settings = clone(tenantSettings(t));
+    return out;
+  }
   if (p === '/dashboard') {
     staff();
     return clone(getDashboard());
@@ -1095,7 +1128,13 @@ function routeGet(path) {
     staff();
     return clone(tenantSettings(tid() ?? PUBLIC_TENANT));
   }
-  if (p === '/settings') return clone(tenantSettings(PUBLIC_TENANT));
+  if (p === '/settings') {
+    const st = tenantSettings(PUBLIC_TENANT);
+    const keep = ['clinicName','tagline','phone','email','address','city','hours','timings','services','faqs','heroTitle','heroSubtitle','heroImage','aboutText','offersText','announcement','logoIcon','logoText1','logoText2','brandColor','brandTheme','dentistPhoto','galleryImages','bookingTimings','socialLinks','mapUrl','whatsappNumber','emergencyPhone','closedDays','slotMinutes','_version'];
+    const out = {}; for (const k of keep) if (st[k] !== undefined) out[k] = st[k];
+    return clone(out);
+  }
+  if (p === '/health') return { ok: true, time: new Date().toISOString() };
   if (p === '/tooth-chart') {
     const st = staff();
     if (!['admin', 'dentist', 'super'].includes(st.staff.role)) throw err(403, 'Dentist or clinic admin access only.');
@@ -1124,10 +1163,11 @@ function routeGet(path) {
       throw err(401, 'Please sign in.');
     }
     if (SUPER_TABLES.has(table)) requireSuper();
+    if (COMPLIANCE_TABLES.has(table) && !['admin', 'super'].includes(s.staff.role)) throw err(403, 'Clinic administrator access only.');
     if (table === 'staff') requireRole(['admin', 'super'], s.staff.role);
     roleGate(table, 'read', s.staff.role);
     if (table === 'staff') return clone(sc(db.staff).map(stripSecrets));
-    if (table === 'tenants') return clone(db.tenants);
+    if (table === 'tenants') return clone(db.tenants.map((tn) => ({ ...tn, integrations: maskIntegrations(tn.integrations) })));
     const includeDeleted = params.get('includeDeleted') === '1' && ['admin', 'super'].includes(s.staff.role);
     let rows = sc(db[table], undefined, includeDeleted);
     if (table === 'xrayImages' && params.get('patientId')) {
@@ -1197,12 +1237,18 @@ function sendWhatsApp(body) {
     if (text.length > 4096) throw err(400, 'Message is too long.');
   }
   if (!['utility', 'marketing'].includes(category)) throw err(400, 'Invalid message category.');
-  const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === normalizedPhone || (patientId && String(p.id) === String(patientId)));
-  const consent = (db.consentLogs || []).find((c) => String(c.tenantId || PUBLIC_TENANT) === String(PUBLIC_TENANT) && patient && String(c.patientId) === String(patient.id) && c.scope === (category === 'utility' ? 'service' : 'marketing'));
+  if (!templateMode && BOT_BANNED.some((re) => re.test(text))) throw err(400, 'Message contains a banned word/claim (painless/best/100%/guarantee/discount/offer). Edit it before sending.');
+  const tId = tid() ?? PUBLIC_TENANT;
+  const patient = sc(db.patients, tId).find((p) => p.phone === normalizedPhone || (patientId && String(p.id) === String(patientId)));
+  const scope = category === 'utility' ? 'service' : 'marketing';
+  const logs = (db.consentLogs || []).filter((c) => String(c.tenantId || PUBLIC_TENANT) === String(tId) && c.scope === scope
+    && ((patient && c.patientId != null && String(c.patientId) === String(patient.id)) || c.phone === normalizedPhone));
+  const latest = logs.length ? logs.reduce((a, b) => (String(b.capturedAt || '') > String(a.capturedAt || '') ? b : a)) : null;
+  const consent = latest && String(latest.status || '').toLowerCase() !== 'withdrawn' ? latest : null;
   if (!consent) throw err(403, `No ${category} consent is on file for this number.`);
   db.whatsappMessages = db.whatsappMessages || [];
   const message = {
-    id: nextId(), tenantId: PUBLIC_TENANT, patientId: patient?.id || null, phone: patient?.phone || normalizedPhone, direction: 'out',
+    id: nextId(), tenantId: tId, patientId: patient?.id || null, phone: patient?.phone || normalizedPhone, direction: 'out',
     type: templateMode ? 'template' : 'text', category,
     text: templateMode ? null : text.trim(),
     ...(templateMode ? { templateName: String(template.name), templateLanguage: String(template.language || 'en'), templateComponents: template.components || [] } : {}),
@@ -1365,7 +1411,8 @@ function createPaymentLink(id) {
 // Draft-only: classify + Hinglish draft into approval queue. Demo sends are
 // simulated, and only after a human approves. Keep in sync with server/bot.js.
 const BOT_BANNED = [/painless/i, /\bbest\b/i, /no\.?\s*1\b/i, /100\s*%/, /guarantee/i, /miracle/i, /discount/i, /offer/i, /\bfree\b/i, /before[-\s]?after/i];
-const BOT_MEDICAL = [/dard|pain|toothache|swelling|sujan|bleed|khoon|fever|bukhar/i, /dawa|medicine|tablet|antibiotic|painkiller|dose/i, /root canal lagega|extraction hoga|diagnos/i, /emergency|accident|toot gaya|broken tooth|chot/i];
+const BOT_MEDICAL = [/dard|pain|toothache|swelling|swollen|sujan|soojan|bleed|khoon|fever|bukhar/i, /dawa|medicine|tablet|antibiotic|painkiller|dose|goli/i, /root canal lagega|extraction hoga|diagnos/i, /emergency|accident|toot gaya|broken tooth|chot|gir gaya/i, /sensitivity|sensitive|thanda garam|garam thanda|jhunjhunahat/i, /hil raha|loose tooth|masoode|gums|pus|peep|abscess|phoda/i, /khaana nahi|so nahi|neend nahi|raat bhar|tez dard|bahut dard/i];
+const BOT_STOP_RE = /^(stop|unsubscribe|opt[- ]?out|band karo|band kar do|mat bhejo|message mat|nahi chahiye|remove me|hata do)\b/i;
 const BOT_RULES = {
   appointment_reminder: { category: 'utility', sendMode: 'direct', flow: 'reminder' },
   recall_nudge: { category: 'marketing', sendMode: 'approval', flow: 'recall' },
@@ -1430,7 +1477,13 @@ function botDraftCreate(body) {
   const text = String(body?.text || '').trim();
   if (!phone) throw err(400, 'A valid 10-digit Indian mobile number is required.');
   if (!text) throw err(400, 'Inbound message text is required.');
-  if (/^(stop|unsubscribe|opt[- ]?out)$/i.test(text)) throw err(400, 'STOP is an opt-out, not a draft.');
+  if (BOT_STOP_RE.test(text)) {
+    const patient0 = sc(db.patients, tid() ?? PUBLIC_TENANT).find((p) => p.phone === normalizePhone(body?.phone));
+    db.consentLogs = db.consentLogs || [];
+    for (const scope of ['marketing', 'service']) db.consentLogs.push({ id: nextId(), tenantId: tid() ?? PUBLIC_TENANT, patientId: patient0?.id || null, phone: normalizePhone(body?.phone), scope, status: 'withdrawn', consentType: 'whatsapp_opt_out', source: 'manual_entry', capturedAt: new Date().toISOString() });
+    persist();
+    throw err(400, 'STOP recorded as opt-out for this number. No draft created.');
+  }
   const patient = sc(db.patients, PUBLIC_TENANT).find((p) => p.phone === phone);
   const draft = createBotDraftDemo({ patient, phone, inboundText: text, source: 'manual' });
   persist();
@@ -1596,6 +1649,84 @@ function recallReminderDraft(id) {
   return { ok: true, draft: clone(draft), recall: clone(recall), note: 'Draft created for approval. Nothing has been sent yet.' };
 }
 
+
+function importPatients(body) {
+  const st = staff();
+  if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
+  const t = tid();
+  if (t === null || t === undefined) throw err(400, 'Pick a clinic first.');
+  const csv = String((body || {}).csv || '');
+  const dryRun = (body || {}).dryRun !== false;
+  if (!csv.trim()) throw err(400, 'CSV text is required. Columns: name,phone,email,age,gender');
+  const lines = csv.split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) throw err(400, 'CSV needs a header row plus at least one patient row.');
+  const header = lines[0].split(',').map((h) => h.trim().toLowerCase());
+  const ci = (n) => header.indexOf(n);
+  if (ci('name') < 0 || ci('phone') < 0) throw err(400, 'CSV header must include name and phone columns.');
+  const existingPhones = new Set(sc(db.patients, t).map((x) => x.phone));
+  const report = { total: 0, created: 0, skippedDuplicate: 0, invalid: [] };
+  const toCreate = [];
+  for (const line of lines.slice(1)) {
+    report.total += 1;
+    const cells = line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+    const name = cells[ci('name')] || '';
+    const phone = normalizePhone(cells[ci('phone')] || '');
+    if (!name || !phone) { report.invalid.push(line.slice(0, 120)); continue; }
+    if (existingPhones.has(phone)) { report.skippedDuplicate += 1; continue; }
+    existingPhones.add(phone);
+    const ageN = Number(cells[ci('age')]);
+    toCreate.push({ id: nextId(), tenantId: t, name: name.slice(0, 80), phone,
+      email: ci('email') >= 0 ? String(cells[ci('email')] || '').slice(0, 120) : '',
+      age: Number.isFinite(ageN) && ageN >= 0 && ageN <= 120 ? ageN : null,
+      gender: ci('gender') >= 0 ? String(cells[ci('gender')] || '').slice(0, 20) : '',
+      status: 'Active', notes: 'Imported via CSV', created_date: new Date().toISOString() });
+    report.created += 1;
+  }
+  if (!dryRun) { toCreate.forEach((x) => db.patients.push(x)); logAudit('import', 'patients', null, `CSV import: ${report.created} created`); persist(); }
+  return { dryRun, ...report };
+}
+
+function creditNote(id, body) {
+  const st = staff();
+  if (!['admin', 'front', 'super'].includes(st.staff.role)) throw err(403, 'Your role does not have access to this action.');
+  const t = tid();
+  const inv = sc(db.invoices, t).find((x) => String(x.id) === String(id));
+  if (!inv) throw err(404, 'Invoice not found.');
+  const reason = String((body || {}).reason || '').slice(0, 500);
+  if (!reason) throw err(400, 'A reason is required for a credit note.');
+  const cn = { id: nextId(), tenantId: t, number: nextInvoiceNumber(t), patientId: inv.patientId,
+    patientName: inv.patientName, date: todayISO(), type: 'credit-note', creditFor: inv.number || inv.id,
+    amount: -Math.abs(Number(inv.amount || 0)), taxRate: inv.taxRate || 0,
+    taxAmount: -Math.abs(Number(inv.taxAmount || 0)), totalAmount: -Math.abs(Number(inv.totalAmount ?? inv.amount ?? 0)),
+    status: 'Credit Note', reason, created_date: new Date().toISOString() };
+  db.invoices.push(cn);
+  logAudit('create', 'invoices', cn.id, `Credit note ${cn.number} for invoice ${inv.number || inv.id}: ${reason}`);
+  persist();
+  return clone(cn);
+}
+
+function mergePatients(body) {
+  const st = staff();
+  if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Clinic administrator access only.');
+  const t = tid();
+  const { fromId, toId } = body || {};
+  if (!fromId || !toId || String(fromId) === String(toId)) throw err(400, 'fromId and toId (different patients) are required.');
+  const from = sc(db.patients, t, true).find((x) => String(x.id) === String(fromId));
+  const to = sc(db.patients, t, true).find((x) => String(x.id) === String(toId));
+  if (!from || !to) throw err(404, 'Patient not found.');
+  let relinked = 0;
+  for (const table of ['appointments','invoices','prescriptions','clinicalNotes','labCases','consents','estimates','treatmentPlans','xrayImages','intakeSubmissions']) {
+    for (const rec of (db[table] || [])) {
+      if (String(rec.patientId) === String(from.id) && String(rec.tenantId || PUBLIC_TENANT) === String(t)) { rec.patientId = to.id; relinked += 1; }
+    }
+  }
+  for (const f of ['allergies','medicalHistory','email','age','gender']) if (!to[f] && from[f]) to[f] = from[f];
+  from.deletedAt = new Date().toISOString(); from.mergedInto = to.id;
+  logAudit('merge', 'patients', to.id, `Patient ${from.id} merged into ${to.id}; ${relinked} records re-linked`);
+  persist();
+  return { ok: true, relinked };
+}
+
 function routePost(path, body) {
   if (path === '/auth/login') return login(body);
   if (path === '/contact') return createContactLead(body);
@@ -1629,6 +1760,12 @@ function routePost(path, body) {
     if (pl) return createPaymentLink(pl[1]);
   }
   if (path === '/portal/register') return portalRegister(body);
+  if (path === '/import/patients') return importPatients(body);
+  if (path === '/patients/merge') return mergePatients(body);
+  {
+    const cn = path.match(/^\/invoices\/([^/]+)\/credit-note$/);
+    if (cn) return creditNote(cn[1], body);
+  }
   if (path === '/privacy/requests') {
     const { name, email, phone, type, details } = body || {};
     if (!name || !email || !['access', 'correction', 'withdraw-consent', 'deletion', 'grievance'].includes(type)) throw err(400, 'Name, email and a valid request type are required.');
@@ -1662,9 +1799,21 @@ function routePost(path, body) {
         if (!Number.isFinite(amt) || amt < 0) throw err(400, 'Invalid invoice amount.');
         clean.amount = amt;
       }
-      applyInvoicePlan(clean);
+      if (clean.amount === undefined || clean.amount === null || clean.amount === '') throw err(400, 'Invoice amount is required.');
       applyInvoiceTax(clean, tid(), null);
-      if (!clean.number) clean.number = nextInvoiceNumber(tid());
+      applyInvoicePlan(clean);
+      clean.number = nextInvoiceNumber(tid());
+    }
+    if (parts[0] === 'staff') {
+      if (!clean.name || !clean.email) throw err(400, 'Name and email are required.');
+      if (!['admin', 'dentist', 'front'].includes(clean.role)) throw err(400, 'Role must be admin, dentist or front desk.');
+      clean.email = String(clean.email).trim().toLowerCase();
+      if (db.staff.some((u) => String(u.email).toLowerCase() === clean.email)) throw err(400, 'A staff account with this email already exists.');
+      clean.tenantId = tid() || PUBLIC_TENANT;
+      clean.active = true;
+      clean.mustChangePassword = true;
+      if (!clean.password) clean.password = 'demo-temp-' + Math.random().toString(36).slice(2, 10);
+      if (String(clean.password).length < 10) throw err(400, 'Password must be at least 10 characters.');
     }
     if (parts[0] === 'patients' && clean.phone !== undefined && clean.phone !== '') {
       const np = normalizePhone(clean.phone);
@@ -1699,13 +1848,22 @@ function routePost(path, body) {
 }
 
 function routePut(path, body) {
+  if (path === '/auth/view-tenant') {
+    const st = staff();
+    if (st.staff.role !== 'super') throw err(403, 'Agency owner access only.');
+    const s2 = getSession();
+    if (s2) { s2.viewTenantId = (body || {}).tenantId ?? null; setSession(s2); }
+    return { ok: true, viewTenantId: (body || {}).tenantId ?? null };
+  }
   const parts = path.split('/').filter(Boolean);
 
   if (path === '/settings') {
     const st = staff();
+    if (!['admin', 'super'].includes(st.staff.role)) throw err(403, 'Your role does not have access to this action. Ask the clinic admin.');
     const patchCheck = validateSettingsPatch(body || {});
     if (patchCheck.error) throw err(400, patchCheck.error);
-    const t = tid() ?? PUBLIC_TENANT;
+    const t = tid();
+    if (t === null || t === undefined) throw err(400, 'Pick a clinic first.');
     const currentSettings = tenantSettings(t);
     if (body && body._version !== undefined && Number(body._version) !== Number(currentSettings._version || 0)) {
       throw err(409, 'Settings were changed by someone else just now. Please reload and try again.');
@@ -1773,14 +1931,16 @@ function routePut(path, body) {
 
   if (parts.length === 2 && TABLES.includes(parts[0])) {
     staff();
-    if (parts[0] === 'staff') requireSuper();
+    if (SUPER_TABLES.has(parts[0])) requireSuper();
+    if (COMPLIANCE_TABLES.has(parts[0]) && !['admin', 'super'].includes(session().staff.role)) throw err(403, 'Clinic administrator access only.');
+    if (parts[0] === 'staff') requireRole(['admin', 'super'], session().staff.role);
     // Mutate the ORIGINAL array (a tenant-scoped view is a filtered copy),
     // but first verify the record belongs to the active clinic.
     const arr = db[parts[0]];
     const i = arr.findIndex((x) => String(x.id) === parts[1]);
     if (i < 0) throw err(404, 'Not found');
     const t = tid();
-    if (t !== null && String(arr[i].tenantId || PUBLIC_TENANT) !== String(t)) {
+    if (parts[0] !== 'tenants' && t !== null && String(arr[i].tenantId || PUBLIC_TENANT) !== String(t)) {
       throw err(403, 'This record belongs to another clinic.');
     }
     const st = staff();
@@ -1832,7 +1992,8 @@ function routeDel(path) {
   const parts = path.split('/').filter(Boolean);
   if (parts.length === 2 && TABLES.includes(parts[0])) {
     staff();
-    if (parts[0] === 'staff') requireSuper();
+    if (SUPER_TABLES.has(parts[0])) requireSuper();
+    if (COMPLIANCE_TABLES.has(parts[0]) && !['admin', 'super'].includes(session().staff.role)) throw err(403, 'Clinic administrator access only.');
     const full = db[parts[0]];
     const i = full.findIndex((x) => String(x.id) === parts[1]);
     if (i < 0) throw err(404, 'Not found');

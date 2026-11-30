@@ -55,7 +55,7 @@
    {
     "name": "Dental Implants",
     "price": 45000,
-    "desc": "Permanent tooth replacement with titanium implants.",
+    "desc": "Long-lasting tooth replacement with titanium implants.",
     "photo": "assets/demo/services/implants.jpg"
    },
    {
@@ -1293,7 +1293,7 @@
      {
       "name": "Dental Implants",
       "price": 45000,
-      "desc": "Permanent tooth replacement with titanium implants."
+      "desc": "Long-lasting tooth replacement with titanium implants."
      },
      {
       "name": "Wisdom Tooth Extraction",
@@ -1374,7 +1374,7 @@
      {
       "name": "Dental Implants",
       "price": 45000,
-      "desc": "Permanent tooth replacement with titanium implants."
+      "desc": "Long-lasting tooth replacement with titanium implants."
      },
      {
       "name": "Wisdom Tooth Extraction",

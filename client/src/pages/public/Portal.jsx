@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { usePageMeta } from '../../lib/seo';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate, formatINR, todayISO } from '../../lib/utils';
@@ -18,6 +19,7 @@ import {
 import { LogOut, Calendar, FileText, Receipt, User, Bell, Phone, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function Portal() {
+  usePageMeta({ title: 'Patient Portal', description: 'View your appointments, treatment plans and invoices after OTP login.', path: '#/portal' });
   const navigate = useNavigate();
   const [phone, setPhone] = useState('');
   const [loginError, setLoginError] = useState('');
