@@ -1,0 +1,2 @@
+function e(e,t,n){let r=e=>{let t=e==null?``:String(e);return/^[=+\-@\t\r]/.test(t)&&(t=`'`+t),/[",\n]/.test(t)?`"${t.replace(/"/g,`""`)}"`:t},i=[t.map(r).join(`,`),...n.map(e=>e.map(r).join(`,`))].join(`
+`),a=new Blob([i],{type:`text/csv;charset=utf-8`}),o=URL.createObjectURL(a),s=document.createElement(`a`);s.href=o,s.download=e,document.body.appendChild(s),s.click(),s.remove(),URL.revokeObjectURL(o)}export{e as t};
