@@ -67,8 +67,11 @@ const SESSIONS = {}; // token -> { staff, tenant, viewTenantId, expiresAt }
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
 const LOGIN_ATTEMPTS = {}; // key -> { count, windowStart }
-const LOGIN_LIMIT = 10; // attempts per window
+const LOGIN_LIMIT = 10; // attempts per window (per email+IP)
+const LOGIN_EMAIL_LIMIT = 30; // attempts per window (per email, all IPs — distributed guessing)
 const LOGIN_WINDOW_MS = 60 * 1000;
+// Precomputed scrypt hash of a random string, used only to equalize login timing.
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
 
 const TABLES = [
   'patients', 'dentists', 'appointments', 'treatmentPlans', 'invoices', 'leads', 'reviews',
@@ -540,6 +543,17 @@ function safeTenant(t) {
 }
 
 const PUBLIC_RATE = {};
+// Periodic sweep so the in-memory rate-limit/session maps cannot grow without
+// bound on a long-lived process (attacker rotates IPs/emails → memory DoS).
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of Object.entries(PUBLIC_RATE)) if (now - v.windowStart > 10 * 60 * 1000) delete PUBLIC_RATE[k];
+  for (const [k, v] of Object.entries(LOGIN_ATTEMPTS)) if (now - v.windowStart > LOGIN_WINDOW_MS) delete LOGIN_ATTEMPTS[k];
+  for (const [k, v] of Object.entries(SESSIONS)) if (now > v.expiresAt) delete SESSIONS[k];
+  for (const [k, v] of Object.entries(OTP_REQUESTS)) if (now - v.windowStart > OTP_WINDOW_MS) delete OTP_REQUESTS[k];
+  for (const [k, v] of Object.entries(PORTAL_OTPS)) if (now > v.expiresAt) delete PORTAL_OTPS[k];
+}, 5 * 60 * 1000).unref();
+
 function publicRateLimited(req, bucket, limit, windowMs = 10 * 60 * 1000) {
   const key = `${bucket}:${req.ip || 'unknown'}`;
   const now = Date.now();
@@ -580,7 +594,7 @@ function newToken() {
   return 'tok_' + crypto.randomBytes(24).toString('hex');
 }
 
-function loginRateLimited(key) {
+function loginRateLimited(key, limit = LOGIN_LIMIT) {
   const now = Date.now();
   const rec = LOGIN_ATTEMPTS[key];
   if (!rec || now - rec.windowStart > LOGIN_WINDOW_MS) {
@@ -588,7 +602,7 @@ function loginRateLimited(key) {
     return false;
   }
   rec.count += 1;
-  return rec.count > LOGIN_LIMIT;
+  return rec.count > limit;
 }
 
 function clearLoginAttempts(key) {
@@ -722,12 +736,15 @@ function normalizeSocialStatus(body) {
 router.post('/auth/login', (req, res) => {
   const { email, password } = req.body || {};
   const key = String(email || '').toLowerCase().trim() + '@' + (req.ip || 'unknown');
-  if (loginRateLimited(key)) {
+  if (loginRateLimited(key) || loginRateLimited('email:' + String(email || '').toLowerCase().trim(), LOGIN_EMAIL_LIMIT)) {
     return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
   }
   const user = db.staff.find(
     (u) => u.active !== false && String(u.email).toLowerCase() === String(email || '').trim().toLowerCase()
   );
+  // Timing equalization: run a dummy scrypt when the account does not exist,
+  // so response time does not reveal whether an email is registered.
+  if (!user && password) verifyPassword(String(password), DUMMY_PASSWORD_HASH);
   // `!password` blocks the old undefined-vs-undefined bypass on passwordless staff records.
   if (!user || !password || !verifyPassword(String(password), user.password)) {
     return res.status(401).json({ error: 'Invalid email or password.' });
@@ -737,6 +754,7 @@ router.post('/auth/login', (req, res) => {
     return res.status(403).json({ error: 'This clinic is suspended. Contact the agency owner.' });
   }
   clearLoginAttempts(key);
+  clearLoginAttempts('email:' + String(email || '').toLowerCase().trim());
   const token = newToken();
   SESSIONS[token] = {
     staff: stripSecrets(user), tenant, viewTenantId: null,
@@ -950,7 +968,13 @@ router.get('/webhooks/whatsapp', (req, res) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
-  const tenant = (db.tenants || []).find((t) => t.integrations?.whatsapp?.config?.webhookVerifyToken === token);
+  // Constant-time compare so the verify token cannot be guessed byte-by-byte.
+  const tenant = typeof token === 'string' && (db.tenants || []).find((t) => {
+    const expected = t.integrations?.whatsapp?.config?.webhookVerifyToken;
+    if (typeof expected !== 'string' || !expected) return false;
+    const a = Buffer.from(token); const b = Buffer.from(expected);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+  });
   if (mode === 'subscribe' && tenant && challenge) return res.status(200).send(String(challenge));
   return res.sendStatus(403);
 });
@@ -2643,9 +2667,6 @@ router.post('/portal/register', (req, res) => {
   if (publicRateLimited(req, 'portal-register', 10)) {
     return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
   }
-  if (publicRateLimited(req, 'portal-register', 10)) {
-    return res.status(429).json({ error: 'Too many attempts. Please try again later.' });
-  }
   const { name, phone, email, age, gender } = req.body || {};
   if (!name || !phone) return res.status(400).json({ error: 'Name and phone are required.' });
   const normalizedPhone = normalizePhone(phone);
@@ -2751,9 +2772,10 @@ router.post('/webhooks/razorpay', (req, res) => {
     if (invoice && String(invoice.status || '').toLowerCase() !== 'paid') {
       // Verify the paid amount matches the invoice total (paise) — a partial
       // or wrong-amount payment must never silently mark the invoice Paid.
+      // A missing/zero amount field is NOT proof of payment: never mark Paid.
       const paidPaise = Number(entity.amount_paid ?? entity.amount ?? 0);
       const expectedPaise = Math.round(Number(invoice.totalAmount ?? invoice.amount ?? 0) * 100);
-      if (paidPaise > 0 && expectedPaise > 0 && paidPaise < expectedPaise) {
+      if (!(paidPaise > 0) || (expectedPaise > 0 && paidPaise < expectedPaise)) {
         invoice.paymentNote = `Razorpay paid ₹${(paidPaise / 100).toFixed(2)} of ₹${(expectedPaise / 100).toFixed(2)} — partial, verify before marking paid`;
         if (linkRec) linkRec.status = 'partial';
       } else {

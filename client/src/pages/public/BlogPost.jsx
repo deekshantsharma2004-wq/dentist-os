@@ -16,7 +16,9 @@ function renderInline(text) {
   while ((m = re.exec(text)) !== null) {
     if (m.index > last) parts.push(text.slice(last, m.index));
     const href = m[2];
-    if (/^javascript:|^data:/i.test(href)) parts.push(m[1]);
+    // Scheme allowlist: only http(s)/mailto/tel external links render as
+    // anchors; anything else (javascript:, data:, vbscript:, //host) is text.
+    if (!/^(https?:|mailto:|tel:)/i.test(href) && !href.startsWith('/') && !href.startsWith('#/')) parts.push(m[1]);
     else if (href.startsWith('/')) parts.push(<Link key={k++} to={href} className="font-medium text-primary underline">{m[1]}</Link>);
     else if (href.startsWith('#/')) parts.push(<Link key={k++} to={href.slice(1)} className="font-medium text-primary underline">{m[1]}</Link>);
     else parts.push(<a key={k++} href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">{m[1]}</a>);

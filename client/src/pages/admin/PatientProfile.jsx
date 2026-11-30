@@ -384,7 +384,7 @@ export default function PatientProfile() {
           {rows('xrayImages').length === 0 ? <EmptyState title="Koi X-ray nahi" subtitle="Neeche se upload karo." /> : (
             <div className="grid grid-cols-3 gap-2">
               {rows('xrayImages').map((img) => (
-                <a key={img.id} href={img.imageData || img.imageUrl} target="_blank" rel="noreferrer" title={`${formatDate(img.date)}${img.tooth ? ` · Tooth ${img.tooth}` : ''}`}>
+                <a key={img.id} href={/^data:image\/(png|jpe?g|webp);base64,/i.test(img.imageData || '') ? img.imageData : (/^https:\/\//i.test(img.imageUrl || '') ? img.imageUrl : '#')} target="_blank" rel="noreferrer" title={`${formatDate(img.date)}${img.tooth ? ` · Tooth ${img.tooth}` : ''}`}>
                   <img src={img.imageData || img.imageUrl} alt={`X-ray ${formatDate(img.date)}`} className="aspect-square w-full rounded-md border object-cover" loading="lazy" />
                 </a>
               ))}
