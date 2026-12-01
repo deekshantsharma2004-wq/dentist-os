@@ -370,7 +370,7 @@ export default function Portal() {
             )}
 
             {loginError && (
-              <div className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 space-y-2">
+              <div role="alert" className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700 space-y-2">
                 <p>{loginError}</p>
                 {otpStep === 'phone' && (loginError.toLowerCase().includes('register') || loginError.toLowerCase().includes('no account')) && (
                   <button
@@ -391,7 +391,7 @@ export default function Portal() {
             {otpStep === 'phone' ? (
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Phone Number</label>
+                  <label className="text-sm font-medium" htmlFor="phone-number">Phone Number</label>
                   <Input
                     type="tel"
                     inputMode="numeric"
@@ -402,7 +402,7 @@ export default function Portal() {
                       setLoginError('');
                     }}
                     required
-                  />
+                   id="phone-number" autoComplete="tel"/>
                 </div>
 
                 <Button type="submit" className="w-full" disabled={loading}>
@@ -412,7 +412,7 @@ export default function Portal() {
             ) : (
               <form onSubmit={handleVerifySubmit} className="space-y-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Verification Code</label>
+                  <label className="text-sm font-medium" htmlFor="verification-code">Verification Code</label>
                   <Input
                     type="text"
                     inputMode="numeric"
@@ -426,7 +426,7 @@ export default function Portal() {
                     className="text-center text-lg tracking-[0.5em]"
                     autoFocus
                     required
-                  />
+                   id="verification-code"/>
                 </div>
 
                 <Button type="submit" className="w-full" disabled={loading}>
@@ -492,54 +492,54 @@ export default function Portal() {
 
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Full Name *</label>
+                <label className="text-sm font-medium" htmlFor="full-name">Full Name *</label>
                 <Input
                   type="text"
                   placeholder="e.g. Rahul Sharma"
                   value={regForm.name}
                   onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
                   required
-                />
+                 id="full-name" autoComplete="name"/>
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium">Phone Number *</label>
+                <label className="text-sm font-medium" htmlFor="phone-number-2">Phone Number *</label>
                 <Input
                   type="tel"
                   placeholder="9876543210"
                   value={regForm.phone}
                   onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
                   required
-                />
+                 id="phone-number-2" autoComplete="tel"/>
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium">Email Address (Optional)</label>
+                <label className="text-sm font-medium" htmlFor="email-address-optional">Email Address (Optional)</label>
                 <Input
                   type="email"
                   placeholder="rahul@example.com"
                   value={regForm.email}
                   onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                />
+                 id="email-address-optional" autoComplete="email"/>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Age</label>
+                  <label className="text-sm font-medium" htmlFor="age">Age</label>
                   <Input
                     type="number"
                     placeholder="30"
                     value={regForm.age}
                     onChange={(e) => setRegForm({ ...regForm, age: e.target.value })}
-                  />
+                   id="age"/>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-sm font-medium">Gender</label>
+                  <label className="text-sm font-medium" htmlFor="gender">Gender</label>
                   <Select
                     value={regForm.gender}
                     onChange={(e) => setRegForm({ ...regForm, gender: e.target.value })}
-                  >
+                   id="gender">
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>

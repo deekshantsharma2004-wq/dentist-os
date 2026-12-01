@@ -114,12 +114,12 @@ export default function AdminLogin() {
                 First sign-in with a temporary password — please set your own password to continue.
               </p>
               <div>
-                <label className="mb-1 block text-sm font-medium">New password (min 8 characters)</label>
-                <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" required />
+                <label className="mb-1 block text-sm font-medium" htmlFor="new-password-min-8-characters">New password (min 8 characters)</label>
+                <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" required  id="new-password-min-8-characters" autoComplete="current-password"/>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">Confirm new password</label>
-                <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" required />
+                <label className="mb-1 block text-sm font-medium" htmlFor="confirm-new-password">Confirm new password</label>
+                <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className="min-h-[44px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" required  id="confirm-new-password" autoComplete="current-password"/>
               </div>
               {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
               <button type="submit" disabled={busy} className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-60">
@@ -129,7 +129,7 @@ export default function AdminLogin() {
           ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
             <div>
-              <label className="mb-1 block text-sm font-medium">Email</label>
+              <label className="mb-1 block text-sm font-medium" htmlFor="email">Email</label>
               <input
                 type="email"
                 value={email}
@@ -137,10 +137,10 @@ export default function AdminLogin() {
                 placeholder="you@clinic.com"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 required
-              />
+               id="email" autoComplete="email"/>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-medium">Password</label>
+              <label className="mb-1 block text-sm font-medium" htmlFor="password">Password</label>
               <input
                 type="password"
                 value={password}
@@ -148,7 +148,7 @@ export default function AdminLogin() {
                 placeholder="••••••••"
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
                 required
-              />
+               id="password" autoComplete="current-password"/>
             </div>
             {error && (
               <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>

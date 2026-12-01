@@ -73,7 +73,7 @@ export default function Services() {
                     className="h-32 w-full object-cover sm:h-36"
                     width="800" height="500"
                   />
-                  <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
+                  <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">DEMO</span>
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">
                     {formatServicePrice(service.price)}
                   </span>

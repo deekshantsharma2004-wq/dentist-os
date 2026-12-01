@@ -49,23 +49,23 @@ export default function Intake() {
       <p className="mt-2 text-muted-foreground">Visit se pehle ye chhota form bhar dein — clinic par time bachega.</p>
       <Card className="mt-6 p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+          {error && <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
           <div>
-            <label className="block text-sm font-medium mb-1">Full name *</label>
-            <Input value={form.name} onChange={(e) => set('name', e.target.value)} required />
+            <label className="block text-sm font-medium mb-1" htmlFor="full-name">Full name *</label>
+            <Input value={form.name} onChange={(e) => set('name', e.target.value)} required  id="full-name" autoComplete="name"/>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Mobile number (10-digit) *</label>
-            <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="9876543210" required />
+            <label className="block text-sm font-medium mb-1" htmlFor="mobile-number-10-digit">Mobile number (10-digit) *</label>
+            <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="9876543210" required  id="mobile-number-10-digit" autoComplete="tel"/>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium mb-1">Age</label>
-              <Input type="number" value={form.age} onChange={(e) => set('age', e.target.value)} />
+              <label className="block text-sm font-medium mb-1" htmlFor="age">Age</label>
+              <Input type="number" value={form.age} onChange={(e) => set('age', e.target.value)}  id="age"/>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Gender</label>
-              <Select value={form.gender} onChange={(e) => set('gender', e.target.value)}>
+              <label className="block text-sm font-medium mb-1" htmlFor="gender">Gender</label>
+              <Select value={form.gender} onChange={(e) => set('gender', e.target.value)} id="gender">
                 <option value="">Select</option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
@@ -74,20 +74,20 @@ export default function Intake() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Email</label>
-            <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} />
+            <label className="block text-sm font-medium mb-1" htmlFor="email">Email</label>
+            <Input type="email" value={form.email} onChange={(e) => set('email', e.target.value)}  id="email" autoComplete="email"/>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Aapki problem kya hai?</label>
-            <Textarea value={form.chiefComplaint} onChange={(e) => set('chiefComplaint', e.target.value)} placeholder="e.g. Right side ke daant me dard, 3 din se" rows={3} />
+            <label className="block text-sm font-medium mb-1" htmlFor="aapki-problem-kya-hai">Aapki problem kya hai?</label>
+            <Textarea value={form.chiefComplaint} onChange={(e) => set('chiefComplaint', e.target.value)} placeholder="e.g. Right side ke daant me dard, 3 din se" rows={3}  id="aapki-problem-kya-hai"/>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Kisi dawa se allergy hai?</label>
-            <Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} placeholder="e.g. Penicillin — nahi hai to khaali chhodein" />
+            <label className="block text-sm font-medium mb-1" htmlFor="kisi-dawa-se-allergy-hai">Kisi dawa se allergy hai?</label>
+            <Input value={form.allergies} onChange={(e) => set('allergies', e.target.value)} placeholder="e.g. Penicillin — nahi hai to khaali chhodein"  id="kisi-dawa-se-allergy-hai"/>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Medical history (sugar, BP, heart, koi dawa chal rahi ho)</label>
-            <Textarea value={form.medicalHistory} onChange={(e) => set('medicalHistory', e.target.value)} rows={3} />
+            <label className="block text-sm font-medium mb-1" htmlFor="medical-history-sugar-bp-heart-koi-dawa-">Medical history (sugar, BP, heart, koi dawa chal rahi ho)</label>
+            <Textarea value={form.medicalHistory} onChange={(e) => set('medicalHistory', e.target.value)} rows={3}  id="medical-history-sugar-bp-heart-koi-dawa-"/>
           </div>
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={form.consentGiven} onChange={(e) => set('consentGiven', e.target.checked)} className="mt-1" />

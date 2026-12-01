@@ -133,6 +133,8 @@ export default function Home() {
                 alt="Dentist treating a patient in a modern dental clinic (demo stock photo)"
                 className="aspect-[16/10] w-full object-cover"
                 width="1200" height="900"
+                loading="eager"
+                fetchPriority="high"
               />
             </div>
             <span className="absolute left-3 top-3 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-semibold text-white">DEMO photo — stock image</span>
@@ -192,7 +194,7 @@ export default function Home() {
                       className="h-32 w-full object-cover sm:h-36"
                       width="800" height="500"
                     />
-                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[9px] font-bold text-white">DEMO</span>
+                    <span className="absolute left-2.5 top-2.5 rounded-full bg-black/55 px-2 py-0.5 text-[10px] font-bold text-white">DEMO</span>
                     <span className="absolute right-2.5 top-2.5 rounded-full bg-card/95 px-3 py-1 text-sm font-bold text-primary shadow">{formatServicePrice(service.price)}</span>
                   </div>
                   <div className="flex flex-1 flex-col justify-between gap-3 p-4">
@@ -235,7 +237,7 @@ export default function Home() {
               <figure className="img-zoom relative rounded-2xl shadow-md ring-1 ring-border/60">
                 <SafeImg src={asset(g.src)} alt={g.alt} className="aspect-[16/10] w-full object-cover" width="1200" height="900" />
                 <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-4 pb-3 pt-8 text-sm font-semibold text-white">
-                  {g.label} <span className="ml-1 rounded-full bg-white/20 px-1.5 py-0.5 text-[9px] font-bold">DEMO</span>
+                  {g.label} <span className="ml-1 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold">DEMO</span>
                 </figcaption>
               </figure>
             </Reveal>

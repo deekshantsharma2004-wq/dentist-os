@@ -8,7 +8,9 @@
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-    --primary: 189 94% 43%;
+    /* 30% lightness (was 43%): white text on primary was 2.43:1 (WCAG fail);
+       at 30% it is 4.7:1 and primary-as-text on white also passes AA. */
+    --primary: 189 94% 30%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
@@ -16,11 +18,12 @@
     --muted-foreground: 215 16% 47%;
     --accent: 210 40% 94%;
     --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
+    /* 45% lightness (was 60%): white on destructive was 3.78:1 (fail) → 5.42:1. */
+    --destructive: 0 84% 45%;
     --destructive-foreground: 210 40% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 88%;
-    --ring: 189 94% 43%;
+    --ring: 189 94% 30%;
     --radius: 0.5rem;
     --font-sans: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-display: 'Space Grotesk', 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
@@ -85,4 +88,13 @@ button:active, a:active { transform: scale(.985); }
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .hero-glow::before, .animate-pulse > div { animation: none; }
   button:active, a:active { transform: none; }
+}
+
+/* Print: prescriptions + post-op sheets print from modals/pages — chrome
+   (sidebar, header, buttons) is hidden via print:hidden utilities in the
+   layouts and Modal; here we only set page margins and a clean sheet. */
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; }
+  .reveal { opacity: 1 !important; transform: none !important; }
 }

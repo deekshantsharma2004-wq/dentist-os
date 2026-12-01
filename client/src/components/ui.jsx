@@ -15,6 +15,9 @@ export function Button({ className, variant = 'primary', size = 'default', ...pr
   const sizes = { sm: 'min-h-[44px] px-3 text-xs', default: 'min-h-[44px] px-4 text-sm', lg: 'min-h-[48px] px-6 text-base' };
   return (
     <button
+      // Default type=button: a bare <button> inside a <form> submits it.
+      // Explicit type="submit" via props still wins (spread comes last).
+      type="button"
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
         variants[variant],
@@ -121,19 +124,37 @@ export function Modal({ open, onClose, title, children, footer }) {
   const panelRef = React.useRef(null);
   React.useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const previouslyFocused = document.activeElement;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { onClose(); return; }
+      // Focus trap: Tab cycles inside the dialog, never into the page behind.
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const focusables = panelRef.current.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
     // Move focus into the dialog for keyboard/screen-reader users.
     const t = setTimeout(() => {
       const first = panelRef.current && panelRef.current.querySelector('input, select, textarea, button');
       if (first) first.focus();
     }, 30);
-    return () => { document.removeEventListener('keydown', onKey); clearTimeout(t); };
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      clearTimeout(t);
+      // Return focus to whatever opened the dialog.
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') previouslyFocused.focus();
+    };
   }, [open, onClose]);
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/50 p-4 print:static print:bg-transparent print:p-0 print:overflow-visible"
       onClick={onClose}
     >
       <div
@@ -141,19 +162,19 @@ export function Modal({ open, onClose, title, children, footer }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg bg-card p-4 sm:p-6 shadow-xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg bg-card p-4 sm:p-6 shadow-xl print:max-h-none print:overflow-visible print:shadow-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold">{title}</h3>
-          <button onClick={onClose} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Close">
+          <button type="button" onClick={onClose} className="flex min-h-[44px] min-w-[44px] items-center justify-center text-muted-foreground hover:text-foreground print:hidden" aria-label="Close">
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
               <path d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
         {children}
-        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="mt-6 flex justify-end gap-2 print:hidden">{footer}</div>}
       </div>
     </div>
   );

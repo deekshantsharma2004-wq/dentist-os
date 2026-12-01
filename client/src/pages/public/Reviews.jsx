@@ -195,7 +195,7 @@ export default function Reviews() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {formError && <p className="text-sm text-red-600 font-medium">{formError}</p>}
           <div className="space-y-1">
-            <label className="text-sm font-medium">Your Rating</label>
+            <label className="text-sm font-medium" htmlFor="your-rating">Your Rating</label>
             <div className="pt-1">
               <StarRating
                 value={form.rating}
@@ -205,35 +205,41 @@ export default function Reviews() {
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Name *</label>
+            <label className="text-sm font-medium" htmlFor="name">Name *</label>
             <Input
               type="text"
               placeholder="Your full name"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
-            />
+             id="name" autoComplete="name"/><Input
+              type="text"
+              placeholder="Your full name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+             id="your-rating"/>
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Phone Number (Optional)</label>
+            <label className="text-sm font-medium" htmlFor="phone-number-optional">Phone Number (Optional)</label>
             <Input
               type="tel"
               placeholder="+91 98765 43210"
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
-            />
+             id="phone-number-optional" autoComplete="tel"/>
           </div>
 
           <div className="space-y-1">
-            <label className="text-sm font-medium">Your Review *</label>
+            <label className="text-sm font-medium" htmlFor="your-review">Your Review *</label>
             <Textarea
               placeholder="Tell us about your experience..."
               value={form.text}
               onChange={(e) => setForm({ ...form, text: e.target.value })}
               rows={4}
               required
-            />
+             id="your-review"/>
           </div>
         </form>
       </Modal>

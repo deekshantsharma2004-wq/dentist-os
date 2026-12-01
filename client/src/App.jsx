@@ -1,5 +1,5 @@
 import React, { useEffect, lazy, Suspense } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import PublicLayout from './components/PublicLayout.jsx';
 import AdminLayout from './components/AdminLayout.jsx';
 import AdminLogin from './pages/admin/AdminLogin.jsx';
@@ -12,12 +12,15 @@ import Team from './pages/public/Team.jsx';
 import Reviews from './pages/public/Reviews.jsx';
 import Contact from './pages/public/Contact.jsx';
 import Book from './pages/public/Book.jsx';
-import Portal from './pages/public/Portal.jsx';
-import Legal from './pages/public/Legal.jsx';
-import DataRights from './pages/public/DataRights.jsx';
-import Intake from './pages/public/Intake.jsx';
-import Blog from './pages/public/Blog.jsx';
-import BlogPost from './pages/public/BlogPost.jsx';
+// Secondary public pages are code-split (frontend round 52): the first-load
+// bundle only carries the conversion path (Home/Services/Team/Reviews/
+// Contact/Book). Portal/Intake/Blog/Legal load on demand.
+const Portal = lazy(() => import('./pages/public/Portal.jsx'));
+const Legal = lazy(() => import('./pages/public/Legal.jsx'));
+const DataRights = lazy(() => import('./pages/public/DataRights.jsx'));
+const Intake = lazy(() => import('./pages/public/Intake.jsx'));
+const Blog = lazy(() => import('./pages/public/Blog.jsx'));
+const BlogPost = lazy(() => import('./pages/public/BlogPost.jsx'));
 // Admin pages are code-split (big-rounds 2026-11-30): the public bundle no
 // longer carries the whole admin + recharts. Public pages stay eager.
 const Dashboard = lazy(() => import('./pages/admin/Dashboard.jsx'));
@@ -143,7 +146,8 @@ function NotFound() {
     <div className="mx-auto max-w-md p-10 text-center">
       <p className="text-2xl font-bold">Page nahi mila</p>
       <p className="mt-1 text-sm text-muted-foreground">Ye link purana ya galat ho sakta hai.</p>
-      <a href="#/" className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Home par jao</a>
+      {/* Link (not href="#/"): works in both HashRouter demo and BrowserRouter server mode. */}
+      <Link to="/" className="mt-4 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Home par jao</Link>
     </div>
   );
 }
@@ -161,16 +165,16 @@ export default function App() {
         <Route path="/reviews" element={<Reviews />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/book" element={<Book />} />
-        <Route path="/portal" element={<Portal />} />
-        <Route path="/privacy" element={<Legal />} />
-        <Route path="/terms" element={<Legal />} />
-        <Route path="/grievance" element={<Legal />} />
-        <Route path="/consent" element={<Legal />} />
-        <Route path="/cookies" element={<Legal />} />
-        <Route path="/data-rights" element={<DataRights />} />
-        <Route path="/intake" element={<Intake />} />
-        <Route path="/blog" element={<Blog />} />
-        <Route path="/blog/:slug" element={<BlogPost />} />
+        <Route path="/portal" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Portal /></Suspense>} />
+        <Route path="/privacy" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Legal /></Suspense>} />
+        <Route path="/terms" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Legal /></Suspense>} />
+        <Route path="/grievance" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Legal /></Suspense>} />
+        <Route path="/consent" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Legal /></Suspense>} />
+        <Route path="/cookies" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Legal /></Suspense>} />
+        <Route path="/data-rights" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><DataRights /></Suspense>} />
+        <Route path="/intake" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Intake /></Suspense>} />
+        <Route path="/blog" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><Blog /></Suspense>} />
+        <Route path="/blog/:slug" element={<Suspense fallback={<LoadingSkeleton rows={3} />}><BlogPost /></Suspense>} />
       </Route>
       <Route path="/admin" element={<RequireStaff><AdminLayout /></RequireStaff>}>
         <Route index element={<Suspense fallback={<LoadingSkeleton rows={4} />}><Dashboard /></Suspense>} />

@@ -75,7 +75,8 @@ export default function PublicLayout() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur safe-top">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
+      <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur safe-top print:hidden">
         {/* min-h (not fixed h-16): a long clinic name must never clip the
             header on laptop widths. Logo can shrink/truncate; nav moves to
             the hamburger below lg so 6 links + Book Now never squeeze. */}
@@ -146,13 +147,13 @@ export default function PublicLayout() {
       )}
 
       <OfflineBanner />
-      <main key={pathname} className="page-enter flex-1 pb-20 md:pb-0">
+      <main id="main-content" tabIndex={-1} key={pathname} className="page-enter flex-1 pb-20 outline-none md:pb-0 print:pb-0">
         <Outlet />
       </main>
 
       {/* Phone sticky bottom bar — thumb zone, above Safari safe-area. Hidden on booking page (it has its own sticky Next). */}
       {!onBookPage && (
-        <div className="safe-bar fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden">
+        <div className="safe-bar fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur md:hidden print:hidden">
           <div className="mx-auto flex max-w-6xl items-stretch gap-2 px-3 pt-2.5">
             <a
               href={clinicTelHref}
@@ -182,7 +183,7 @@ export default function PublicLayout() {
 
       {/* Compact footer (UX fix 2026-11-30): one contact block + inline
           link rows instead of three tall 44px-link columns. */}
-      <footer className="border-t bg-card safe-bottom pb-24 md:pb-0">
+      <footer className="border-t bg-card safe-bottom pb-24 md:pb-0 print:hidden">
         <div className="mx-auto max-w-6xl px-4 py-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="min-w-0">

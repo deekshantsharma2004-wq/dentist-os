@@ -151,35 +151,35 @@ export default function Contact() {
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-sm font-medium">Name *</label>
+                <label className="text-sm font-medium" htmlFor="name">Name *</label>
                 <Input
                   type="text"
                   placeholder="Your full name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   required
-                />
+                 id="name" autoComplete="name"/>
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium">Phone Number *</label>
+                <label className="text-sm font-medium" htmlFor="phone-number">Phone Number *</label>
                 <Input
                   type="tel"
                   placeholder="10-digit mobile number"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   required
-                />
+                 id="phone-number" autoComplete="tel"/>
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium">Message (Optional)</label>
+                <label className="text-sm font-medium" htmlFor="message-optional">Message (Optional)</label>
                 <Textarea
                   placeholder="How can we help you?"
                   rows={4}
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
-                />
+                 id="message-optional"/>
               </div>
 
               {formError && (

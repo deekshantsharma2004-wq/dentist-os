@@ -152,10 +152,11 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-dvh">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground">Skip to content</a>
       {navOpen && (
-        <button aria-label="Close menu" onClick={() => setNavOpen(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
+        <button type="button" aria-label="Close menu" onClick={() => setNavOpen(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
       )}
-      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 max-w-[85vw] flex-col overflow-y-auto border-r bg-card transition-transform duration-200 lg:z-40 lg:w-60 lg:translate-x-0 ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+      <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 max-w-[85vw] flex-col overflow-y-auto border-r bg-card transition-transform duration-200 lg:z-40 lg:w-60 lg:translate-x-0 print:hidden ${navOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <button onClick={() => setNavOpen(false)} aria-label="Close menu" className="absolute right-2 top-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden">
           <X className="h-5 w-5" />
         </button>
@@ -168,7 +169,7 @@ export default function AdminLayout() {
             <p className="text-xs text-muted-foreground">{session?.tenant?.name || 'Dental Practice OS'}</p>
           </div>
         </Link>
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Admin">
           {groups.map((g, gi) => {
             const items = g.items.filter((item) => !item.roles || item.roles.includes(role));
             if (!items.length) return null;
@@ -202,7 +203,7 @@ export default function AdminLayout() {
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col bg-muted/30 lg:ml-60">
-        <header className="safe-top sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-2 border-b bg-card px-3 sm:px-6">
+        <header className="safe-top sticky top-0 z-30 flex min-h-[56px] items-center justify-between gap-2 border-b bg-card px-3 sm:px-6 print:hidden">
           <div className="flex min-w-0 items-center gap-1">
             <button onClick={() => setNavOpen(true)} aria-label="Open menu" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md text-muted-foreground hover:bg-muted lg:hidden">
               <Menu className="h-5 w-5" />
@@ -281,7 +282,7 @@ export default function AdminLayout() {
           </div>
         </header>
         <OfflineBanner />
-        <main className="safe-bottom min-w-0 flex-1 p-3 sm:p-6">
+        <main id="main-content" tabIndex={-1} className="safe-bottom min-w-0 flex-1 p-3 outline-none sm:p-6 print:p-0">
           <Outlet />
         </main>
       </div>

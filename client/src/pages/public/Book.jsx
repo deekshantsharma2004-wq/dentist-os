@@ -312,7 +312,7 @@ export default function Book() {
 
       {/* Error Notice */}
       {stepError && (
-        <div className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-600 text-center font-medium">
+        <div role="alert" className="rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-700 text-center font-medium">
           {stepError}
         </div>
       )}
@@ -482,7 +482,7 @@ export default function Book() {
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Or pick from the calendar</label>
+              <label className="text-sm font-medium" htmlFor="or-pick-from-the-calendar">Or pick from the calendar</label>
               <Input
                 type="date"
                 min={todayISO()}
@@ -492,7 +492,7 @@ export default function Book() {
                   setSelectedTime('');
                   setStepError('');
                 }}
-              />
+               id="or-pick-from-the-calendar"/>
             </div>
             {selectedDate && (
               <p className="text-center text-sm font-semibold text-primary">
@@ -560,7 +560,7 @@ export default function Book() {
             <h2 className="text-lg font-bold text-center">Step 3: Your Details</h2>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Full Name *</label>
+              <label className="text-sm font-medium" htmlFor="full-name">Full Name *</label>
               <Input
                 type="text"
                 placeholder="Enter your name"
@@ -570,11 +570,11 @@ export default function Book() {
                   setStepError('');
                 }}
                 required
-              />
+               id="full-name" autoComplete="name"/>
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Phone Number (10 digits) *</label>
+              <label className="text-sm font-medium" htmlFor="phone-number-10-digits">Phone Number (10 digits) *</label>
               <Input
                 type="tel"
                 placeholder="9876543210"
@@ -584,27 +584,27 @@ export default function Book() {
                   setStepError('');
                 }}
                 required
-              />
+               id="phone-number-10-digits" autoComplete="tel"/>
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Email Address (Optional)</label>
+              <label className="text-sm font-medium" htmlFor="email-address-optional">Email Address (Optional)</label>
               <Input
                 type="email"
                 placeholder="patient@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-              />
+               id="email-address-optional" autoComplete="email"/>
             </div>
 
             <div className="space-y-1">
-              <label className="text-sm font-medium">Notes / Symptoms (Optional)</label>
+              <label className="text-sm font-medium" htmlFor="notes-symptoms-optional">Notes / Symptoms (Optional)</label>
               <Textarea
                 placeholder="Any current symptoms or special requests..."
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-              />
+               id="notes-symptoms-optional"/>
             </div>
           </div>
         )}
@@ -665,7 +665,7 @@ export default function Book() {
                 </div>
               )}
             </div>
-            <label className="flex items-start gap-3 rounded-lg border bg-muted/20 p-4 text-left text-sm cursor-pointer">
+            <label className="flex items-start gap-3 rounded-lg border bg-muted/20 p-4 text-left text-sm cursor-pointer" htmlFor="i-agree-to-collecting-and-using-my-detai">
               <input
                 type="checkbox"
                 className="mt-1 h-4 w-4 accent-primary"
@@ -684,7 +684,7 @@ export default function Book() {
                 className="mt-1 h-4 w-4 accent-primary"
                 checked={marketingConsentGiven}
                 onChange={(e) => setMarketingConsentGiven(e.target.checked)}
-              />
+               id="i-agree-to-collecting-and-using-my-detai" autoComplete="name"/>
               <span className="text-muted-foreground">
                 I would like to receive optional appointment reminders, offers and
                 checkup nudges on WhatsApp. This is optional and can be withdrawn later.
